@@ -168,3 +168,84 @@ summary {
 .badge.running {
   color: var(--warn);
 }
+
+.dashboard {
+  padding: 0.75rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.dashboard h3 {
+  margin: 0 0 0.75rem;
+}
+.widgets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 0.75rem;
+}
+.widget {
+  min-width: 0;
+  padding: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.widget.wide {
+  grid-column: 1 / -1;
+}
+.widget h4 {
+  margin-top: 0;
+}
+.link {
+  padding: 0;
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--accent);
+  background: none;
+}
+.kpi-value {
+  font-size: 2rem;
+  font-weight: 600;
+}
+.up {
+  color: var(--ok);
+}
+.down {
+  color: var(--err);
+}
+.chart-box {
+  width: 100%;
+}
+.axis text {
+  fill: var(--muted);
+  font-size: 11px;
+}
+.axis line {
+  stroke: var(--border);
+}
+.mark {
+  fill: var(--accent);
+}
+.path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.table-wrap {
+  overflow: auto;
+  max-height: 20rem;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+th,
+td {
+  padding: 0.25rem 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+th {
+  color: var(--muted);
+  font-weight: 500;
+}

@@ -11,9 +11,35 @@ export type Session = {
   updated_at: string
 }
 
+export type KpiWidget = {
+  type: 'kpi'
+  label: string
+  value: number
+  delta?: number
+  source?: number
+}
+export type ChartWidget = {
+  type: 'bar' | 'line'
+  title: string
+  x: string
+  y: string
+  data: Record<string, unknown>[]
+  source?: number
+}
+export type TableWidget = {
+  type: 'table'
+  title?: string
+  columns: string[]
+  rows: unknown[][]
+  source?: number
+}
+export type Widget = KpiWidget | ChartWidget | TableWidget
+export type DashboardSpec = { title: string; widgets: Widget[]; sources: string[] }
+
 export type ServerEvent =
   | { type: 'token'; text: string }
   | { type: 'tool_call'; id: string; tool: string; args: unknown }
   | { type: 'tool_result'; id: string; result: string; is_error: boolean; duration_ms: number }
+  | { type: 'dashboard'; spec: DashboardSpec }
   | { type: 'error'; message: string }
   | { type: 'done' }

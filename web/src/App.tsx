@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react'
 import { createSession, getSession, openStream, postMessage } from './api'
+import { Dashboard } from './dashboard/Dashboard'
 import { Chat } from './Chat'
 import { initialState, reducer, toMsgs } from './reducer'
 import { Timeline } from './Timeline'
@@ -47,7 +48,11 @@ export default function App() {
 
   return (
     <main className="layout">
-      <Chat messages={state.messages} running={state.running} error={state.error} onSend={send} />
+      <Chat messages={state.messages} running={state.running} error={state.error} onSend={send}>
+        {state.dashboards.map((spec, i) => (
+          <Dashboard key={i} spec={spec} />
+        ))}
+      </Chat>
       <aside>
         <h2>Run timeline</h2>
         <Timeline rows={state.timeline} />

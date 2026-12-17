@@ -17,7 +17,7 @@ export const postMessage = (id: string, content: string) =>
     body: JSON.stringify({ content }),
   }).then((r) => json<{ status: string }>(r))
 
-const EVENT_TYPES = ['token', 'tool_call', 'tool_result', 'error', 'done'] as const
+const EVENT_TYPES = ['token', 'tool_call', 'tool_result', 'dashboard', 'error', 'done'] as const
 
 // The server closes the stream after `done`; close first or EventSource reconnects.
 export function openStream(id: string, onEvent: (e: ServerEvent) => void, onEnd: () => void) {

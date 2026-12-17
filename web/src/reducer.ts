@@ -1,4 +1,4 @@
-import type { RawMessage, ServerEvent } from './types'
+import type { DashboardSpec, RawMessage, ServerEvent } from './types'
 
 export type Msg = { role: 'user' | 'assistant'; text: string }
 export type ToolRow = {
@@ -15,6 +15,7 @@ export type State = {
   // true while the last message is an assistant bubble still receiving tokens
   tailOpen: boolean
   timeline: ToolRow[]
+  dashboards: DashboardSpec[]
   running: boolean
   error: string | null
 }
@@ -29,6 +30,7 @@ export const initialState: State = {
   messages: [],
   tailOpen: false,
   timeline: [],
+  dashboards: [],
   running: false,
   error: null,
 }
@@ -88,6 +90,8 @@ export function reducer(s: State, a: Action): State {
             : r,
         ),
       }
+    case 'dashboard':
+      return { ...s, dashboards: [...s.dashboards, a.spec] }
     case 'error':
       return { ...s, error: a.message }
     case 'done':

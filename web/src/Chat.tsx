@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Msg } from './reducer'
 
 type Props = {
@@ -6,9 +6,10 @@ type Props = {
   running: boolean
   error: string | null
   onSend: (t: string) => void
+  children?: ReactNode
 }
 
-export function Chat({ messages, running, error, onSend }: Props) {
+export function Chat({ messages, running, error, onSend, children }: Props) {
   const [text, setText] = useState('')
   return (
     <section className="chat">
@@ -18,6 +19,7 @@ export function Chat({ messages, running, error, onSend }: Props) {
             {m.text}
           </div>
         ))}
+        {children}
         {error && <div className="bubble error">{error}</div>}
       </div>
       <form

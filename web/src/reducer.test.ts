@@ -36,6 +36,11 @@ describe('reducer', () => {
     expect(s.timeline[1].result).toBeUndefined()
   })
 
+  it('collects dashboards', () => {
+    const spec = { title: 'T', widgets: [], sources: [] }
+    expect(run([{ type: 'dashboard', spec }]).dashboards).toEqual([spec])
+  })
+
   it('stops running on done and keeps errors', () => {
     const s = run([
       { type: 'send', text: 'q' },

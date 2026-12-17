@@ -19,6 +19,8 @@ async def main(question: str) -> None:
                     print(f"\n→ {event['tool']}({json.dumps(event['args'])})")
                 case "tool_result":
                     print(f"  ← {'ERROR ' if event['is_error'] else ''}{event['result'][:300]}")
+                case "dashboard":
+                    print(f"\n[dashboard] {json.dumps(event['spec'])}")
                 case "error":
                     print(f"\n[error] {event['message']}")
                 case "done":
