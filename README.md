@@ -7,6 +7,13 @@ Work in progress.
 ## Run locally
 
 ```sh
-cp .env.example .env
-make up      # Postgres 16 in Docker
+cp .env.example .env   # defaults to a local Ollama model, no API costs
+ollama pull qwen3:8b
+make up                # Postgres 16 in Docker
+make seed              # deterministic e-commerce dataset
+make ask Q="Which 3 categories had the highest revenue in 2025?"
 ```
+
+The agent uses the Anthropic SDK. Locally it points at Ollama's Anthropic-compatible
+endpoint (`ANTHROPIC_BASE_URL`); for Claude, unset the base URL and set a real
+`ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL`.
