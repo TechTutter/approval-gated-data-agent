@@ -2,7 +2,9 @@
 name = "approval-gated-data-agent"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "psycopg[binary]>=3.3.10",
+]
 
 [dependency-groups]
 dev = ["ruff", "pytest"]
@@ -16,3 +18,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]  # the formatter owns line length
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
