@@ -16,6 +16,7 @@ async def create_session() -> UUID:
         row = await (
             await conn.execute("INSERT INTO sessions DEFAULT VALUES RETURNING id")
         ).fetchone()
+    assert row
     return row["id"]
 
 
@@ -101,10 +102,14 @@ async def pause(session_id: UUID, messages: list[dict], proposal: dict) -> dict:
                 Jsonb(proposal["preview"]),
             ),
         )
-        return await cur.fetchone()
+        approval = await cur.fetchone()
+        assert approval
+        return approval
 
 
-async def _lock(conn: psycopg.AsyncConnection, approval_id: UUID) -> tuple[dict, dict] | None:
+async def _lock(
+    conn: psycopg.AsyncConnection[dict[str, Any]], approval_id: UUID
+) -> tuple[dict, list[dict]] | None:
     cur = await conn.execute(
         "SELECT a.*, a.created_at < now() - %s::interval AS stale, s.messages "
         "FROM approvals a JOIN sessions s ON s.id = a.session_id WHERE a.id = %s FOR UPDATE",
@@ -160,6 +165,7 @@ async def decide(approval_id: UUID, approve: bool, actor: str, reason: str | Non
                     row = await (
                         await conn.execute(WRITES[approval["tool"]], approval["args"])
                     ).fetchone()
+                    assert row, "product vanished after the proposal"
                     await conn.execute("RESET ROLE")
                     field, value = list(row.items())[1]
                     text = (

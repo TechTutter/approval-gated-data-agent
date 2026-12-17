@@ -18,6 +18,8 @@ dev = [
     "pytest",
     "anyio>=4.16.0",
     "httpx>=0.29.0",
+    "mypy>=2.5.0",
+    "types-pyyaml>=6.0.12.20261217",
 ]
 
 [tool.uv]
@@ -33,3 +35,7 @@ ignore = ["E501"]  # the formatter owns line length
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.mypy]
+files = ["backend", "mcp_server", "evals", "db"]
+ignore_missing_imports = true

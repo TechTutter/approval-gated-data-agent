@@ -63,7 +63,7 @@ def to_json(value: Any) -> Any:
 def fetch(sql: str, params: tuple = ()) -> dict:
     with psycopg.connect(RO_URL) as conn:
         cur = conn.execute(sql, params)
-        columns = [c.name for c in cur.description]
+        columns = [c.name for c in cur.description or []]
         rows = [[to_json(v) for v in row] for row in cur.fetchmany(ROW_CAP)]
     return {"columns": columns, "rows": rows}
 

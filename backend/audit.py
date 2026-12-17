@@ -2,6 +2,7 @@
 
 import time
 from collections.abc import Awaitable
+from typing import Any
 from uuid import UUID
 
 import psycopg
@@ -13,7 +14,7 @@ SUMMARY_CHARS = 500
 
 
 async def record(
-    conn: psycopg.AsyncConnection,
+    conn: psycopg.AsyncConnection[Any],
     *,
     session_id: UUID | None,
     actor: str,

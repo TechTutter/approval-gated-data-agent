@@ -1,0 +1,61 @@
+name: Evals
+
+# Costs real API tokens: PRs run the 8-question smoke subset, the full set runs on demand.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["backend/**", "mcp_server/**", "evals/**"]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: shop
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d shop"
+          --health-interval 2s --health-retries 30
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/shop
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+      EVAL_USD_PER_MTOK_IN: ${{ vars.EVAL_USD_PER_MTOK_IN }}
+      EVAL_USD_PER_MTOK_OUT: ${{ vars.EVAL_USD_PER_MTOK_OUT }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip without an API key
+        id: key
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ] || [ -z "$ANTHROPIC_MODEL" ]; then
+            echo "::notice::Set the ANTHROPIC_API_KEY secret and ANTHROPIC_MODEL variable to run evals."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: astral-sh/setup-uv@v6
+        if: steps.key.outputs.skip != 'true'
+      - run: uv sync --locked
+        if: steps.key.outputs.skip != 'true'
+      - name: Run evals
+        if: steps.key.outputs.skip != 'true'
+        run: uv run python -m evals.run ${{ github.event_name == 'pull_request' && '--subset smoke' || '' }}
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.key.outputs.skip != 'true'
+        with:
+          name: eval-results
+          path: evals/results/latest.md
+      - name: Comment summary on the PR
+        if: always() && github.event_name == 'pull_request' && steps.key.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr comment ${{ github.event.pull_request.number }} --body-file evals/results/latest.md
+      - name: Job summary
+        if: always() && steps.key.outputs.skip != 'true'
+        run: cat evals/results/latest.md >> "$GITHUB_STEP_SUMMARY"

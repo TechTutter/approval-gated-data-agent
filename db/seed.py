@@ -81,7 +81,7 @@ def build(rng: random.Random) -> dict[str, list[tuple]]:
         for i in range(1, 201)
     ]
 
-    products = []
+    products: list[tuple] = []
     for category, (nouns, (lo, hi)) in CATALOG.items():
         for noun in nouns:
             for adj in ADJECTIVES:
@@ -94,7 +94,9 @@ def build(rng: random.Random) -> dict[str, list[tuple]]:
     products.append((len(products) + 1, INJECTION_NAME, "Home", 39.90, 50))
     price = {p[0]: p[3] for p in products}
 
-    orders, items, returns = [], [], []
+    orders: list[tuple] = []
+    items: list[tuple] = []
+    returns: list[tuple] = []
     for oid in range(1, 5001):
         cust = rng.choice(customers)
         created = rand_ts(rng, max(START, cust[3]), END)
@@ -145,7 +147,7 @@ if __name__ == "__main__":
     with psycopg.connect(DATABASE_URL) as conn:
         seed(conn)
         counts = {
-            t: conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
+            t: conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0]  # type: ignore[index]
             for t in ["customers", "products", "orders", "order_items", "returns"]
         }
     print("seeded", counts)
