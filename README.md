@@ -107,6 +107,10 @@ decision transaction. A new tool can't skip the log because there is no other wa
 **Cost control.** At most 12 tool calls per turn, 1000-row cap on queries, compact JSON tool
 results, the smoke subset on PRs and the full set on demand. Local development runs on Ollama.
 
+**No stored API key in CI.** The eval workflow exchanges GitHub's OIDC token for a short-lived
+Anthropic token through workload identity federation, so there is no long-lived secret to leak.
+The federation rule only trusts tokens from this repository, and fork PRs get no OIDC token.
+
 **Not built, on purpose.** Multi-user auth (one fake user from the `X-User` header), arbitrary
 writes, a code sandbox and a vector store. None of them is needed to show the approval pattern,
 and each one adds attack surface or infrastructure.

@@ -9,6 +9,7 @@ on:
 permissions:
   contents: read
   pull-requests: write
+  id-token: write # GitHub OIDC token, exchanged for a short-lived Anthropic token (no stored key)
 
 jobs:
   evals:
@@ -26,19 +27,41 @@ jobs:
           --health-interval 2s --health-retries 30
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/shop
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
       EVAL_USD_PER_MTOK_IN: ${{ vars.EVAL_USD_PER_MTOK_IN }}
       EVAL_USD_PER_MTOK_OUT: ${{ vars.EVAL_USD_PER_MTOK_OUT }}
     steps:
       - uses: actions/checkout@v4
-      - name: Skip without an API key
+      - name: Skip without workload identity
         id: key
+        # Fork PRs get no OIDC token, and the repo needs the federation variables.
         run: |
-          if [ -z "$ANTHROPIC_API_KEY" ] || [ -z "$ANTHROPIC_MODEL" ]; then
-            echo "::notice::Set the ANTHROPIC_API_KEY secret and ANTHROPIC_MODEL variable to run evals."
+          if [ -z "$ACTIONS_ID_TOKEN_REQUEST_URL" ] || [ -z "${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}" ] || [ -z "$ANTHROPIC_MODEL" ]; then
+            echo "::notice::Set the ANTHROPIC_* repository variables (see README) to run evals."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Exchange the GitHub OIDC token for an Anthropic token
+        if: steps.key.outputs.skip != 'true'
+        env:
+          AUDIENCE: ${{ vars.ANTHROPIC_OIDC_AUDIENCE }}
+          RULE: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          ORG: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ACCOUNT: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          WORKSPACE: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+        run: |
+          jwt=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$AUDIENCE" | jq -er .value)
+          token=$(jq -n --arg jwt "$jwt" --arg rule "$RULE" --arg org "$ORG" \
+              --arg account "$ACCOUNT" --arg ws "$WORKSPACE" '{
+                grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: $jwt,
+                federation_rule_id: $rule, organization_id: $org,
+                service_account_id: $account, workspace_id: $ws}' \
+            | curl -sS https://api.anthropic.com/v1/oauth/token \
+                -H "content-type: application/json" --data @- \
+            | jq -er '.access_token // error(tojson)')
+          echo "::add-mask::$token"
+          # The Anthropic SDK sends ANTHROPIC_AUTH_TOKEN as a Bearer token.
+          echo "ANTHROPIC_AUTH_TOKEN=$token" >> "$GITHUB_ENV"
       - uses: astral-sh/setup-uv@v6
         if: steps.key.outputs.skip != 'true'
       - run: uv sync --locked
