@@ -1,5 +1,7 @@
+import asyncio
 from types import SimpleNamespace as NS
 
+import pytest
 from mcp import Client
 
 from backend import agent
@@ -90,3 +92,21 @@ async def test_tool_budget_stops_runaway_loop(seeded, monkeypatch):
     results = [e for e in events if e["type"] == "tool_result"]
     assert sum(not r["is_error"] for r in results) == agent.MAX_TOOL_CALLS
     assert events[-1]["type"] == "error"
+
+
+class PingForever(FakeStream):
+    """A model that died behind a server that keeps the stream alive with pings."""
+
+    async def __aiter__(self):
+        while True:
+            await asyncio.sleep(0.01)
+            yield NS(type="ping")
+
+
+async def test_stream_without_content_times_out(seeded, monkeypatch):
+    monkeypatch.setattr(agent, "LLM_TIMEOUT", 0.2)
+    monkeypatch.setenv("ANTHROPIC_MODEL", "fake")
+    llm = NS(messages=NS(stream=lambda **_: PingForever(None)))
+    async with Client(mcp_server) as mcp:
+        with pytest.raises(TimeoutError):
+            [e async for e in agent.run([{"role": "user", "content": "q"}], mcp, llm)]

@@ -1,5 +1,6 @@
 """Claude tool-use loop over the MCP server. Yields typed events; callers decide how to show them."""
 
+import asyncio
 import json
 import os
 import sys
@@ -99,7 +100,6 @@ async def run(
     session_id: UUID | None = None,
 ) -> AsyncIterator[Event]:
     """Run the agent until it ends its turn or pauses for approval. Appends to `messages` in place."""
-    # Read timeout is per streamed chunk: a hung model fails fast, a slow but live one does not.
     llm = llm or AsyncAnthropic(timeout=LLM_TIMEOUT, max_retries=1)
     tools = [*await tool_specs(mcp), dashboard.TOOL]
     system = SYSTEM + await schema(mcp)
@@ -112,13 +112,17 @@ async def run(
             tools=tools,  # type: ignore[arg-type]  # plain dicts, same shape as the SDK TypedDicts
             messages=messages,  # type: ignore[arg-type]  # history comes back from JSONB as dicts
         ) as stream:
-            async for event in stream:
-                if event.type != "content_block_delta":
-                    continue
-                if event.delta.type == "text_delta":
-                    yield {"type": "token", "text": event.delta.text}
-                elif event.delta.type == "thinking_delta":
-                    yield {"type": "thinking", "text": event.delta.thinking}
+            # Idle watchdog on content only: Ollama keeps sending pings for a model that died,
+            # so the HTTP read timeout alone never fires.
+            async with asyncio.timeout(LLM_TIMEOUT) as idle:
+                async for event in stream:
+                    if event.type != "content_block_delta":
+                        continue
+                    idle.reschedule(asyncio.get_running_loop().time() + LLM_TIMEOUT)
+                    if event.delta.type == "text_delta":
+                        yield {"type": "token", "text": event.delta.text}
+                    elif event.delta.type == "thinking_delta":
+                        yield {"type": "thinking", "text": event.delta.thinking}
             msg = await stream.get_final_message()
         for key in usage:  # whole turn, not just the last round; cached input counts as input
             usage[key] += getattr(msg.usage, key, 0) or 0
