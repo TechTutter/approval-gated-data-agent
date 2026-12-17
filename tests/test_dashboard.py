@@ -37,6 +37,8 @@ def test_valid_spec_renders():
         },
         {**SPEC, "widgets": [{"type": "table", "columns": ["a"], "rows": [[1, 2]]}]},
         {**SPEC, "widgets": [{"type": "kpi", "label": "l", "value": 1, "source": 3}]},
+        {**SPEC, "widgets": [{"type": "bar", "title": "t", "x": "m", "y": "r", "data": []}]},
+        {**SPEC, "widgets": [{"type": "table", "columns": ["a"], "rows": []}]},
     ],
 )
 def test_invalid_spec_goes_back_to_model(broken):

@@ -42,4 +42,18 @@ describe('Dashboard', () => {
     fireEvent.click(screen.getByRole('button', { name: /based on/ }))
     expect(screen.getByText('SELECT 2')).toBeInTheDocument()
   })
+
+  it('shows "No data" instead of an empty chart', () => {
+    render(
+      <Dashboard
+        spec={{
+          title: 'Empty',
+          sources: [],
+          widgets: [{ type: 'bar', title: 'By month', x: 'm', y: 'r', data: [] }],
+        }}
+      />,
+    )
+    expect(screen.getByText('No data')).toBeInTheDocument()
+    expect(screen.queryByText('NaN')).not.toBeInTheDocument()
+  })
 })

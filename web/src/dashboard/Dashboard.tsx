@@ -8,6 +8,9 @@ import { KpiTile } from './KpiTile'
 import { LineChart } from './LineChart'
 
 function Body({ w }: { w: Widget }) {
+  // Specs replayed from history predate the backend's non-empty check; d3 draws NaN axes on [].
+  if (w.type === 'table' ? !w.rows.length : w.type !== 'kpi' && !w.data.length)
+    return <p className="py-6 text-center text-xs text-muted-foreground">No data</p>
   switch (w.type) {
     case 'kpi':
       return <KpiTile w={w} />

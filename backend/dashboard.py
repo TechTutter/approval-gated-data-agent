@@ -23,7 +23,7 @@ class Chart(Widget):
     title: str
     x: str = Field(description="Key of the x value in each data row")
     y: str = Field(description="Key of the numeric y value in each data row")
-    data: list[dict[str, Any]]
+    data: list[dict[str, Any]] = Field(min_length=1)
 
     @model_validator(mode="after")
     def keys_exist(self):
@@ -36,7 +36,7 @@ class Table(Widget):
     type: Literal["table"]
     title: str = ""
     columns: list[str]
-    rows: list[list[Any]]
+    rows: list[list[Any]] = Field(min_length=1)
 
     @model_validator(mode="after")
     def row_width(self):
@@ -94,5 +94,10 @@ def render(args: dict) -> tuple[str, bool, dict | None]:
     try:
         spec = Dashboard.model_validate(args)
     except ValidationError as e:
-        return f"invalid dashboard spec: {e}", True, None
+        return (
+            f"invalid dashboard spec: {e}\nFill the widgets with rows returned by run_query; "
+            "run the queries first if you have not.",
+            True,
+            None,
+        )
     return f"dashboard rendered with {len(spec.widgets)} widgets", False, spec.model_dump()
