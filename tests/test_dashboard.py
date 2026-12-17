@@ -50,3 +50,12 @@ async def test_loop_emits_dashboard_event(seeded, monkeypatch):
     )
     assert [e["type"] for e in events][:3] == ["tool_call", "dashboard", "tool_result"]
     assert events[1]["spec"]["title"] == "Revenue"
+
+
+def test_tool_schema_is_flat_and_example_is_valid():
+    import json
+
+    from backend.dashboard import EXAMPLE, TOOL
+
+    assert "$ref" not in json.dumps(TOOL["input_schema"]) and "$defs" not in TOOL["input_schema"]
+    assert not render(json.loads(EXAMPLE))[1]

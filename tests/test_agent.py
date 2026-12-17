@@ -16,11 +16,13 @@ class FakeStream:
     async def __aexit__(self, *exc):
         return False
 
-    @property
-    async def text_stream(self):
+    async def __aiter__(self):
         for b in self.msg.content:
             if b.type == "text":
-                yield b.text
+                yield NS(
+                    type="content_block_delta", delta=NS(type="thinking_delta", thinking="hmm")
+                )
+                yield NS(type="content_block_delta", delta=NS(type="text_delta", text=b.text))
 
     async def get_final_message(self):
         return self.msg
@@ -69,7 +71,7 @@ async def test_loop_runs_tools_until_end_turn(seeded, monkeypatch):
         [tool_turn(("run_query", {"sql": sql})), text_turn("391")], monkeypatch
     )
     types = [e["type"] for e in events]
-    assert types == ["tool_call", "tool_result", "token", "done"]
+    assert types == ["tool_call", "tool_result", "thinking", "token", "done"]
     assert '"rows":[[' in events[1]["result"] and not events[1]["is_error"]
     assert [m["role"] for m in messages] == ["user", "assistant", "user", "assistant"]
     assert events[-1]["usage"] == {"input_tokens": 20, "output_tokens": 2}

@@ -3,7 +3,7 @@ import { getSession, openStream, postMessage } from './api'
 import { Dashboard } from './dashboard/Dashboard'
 import { ApprovalCard } from './ApprovalCard'
 import { Chat } from './Chat'
-import { initialState, reducer, toMsgs } from './reducer'
+import { initialState, reducer, statusLabel, toMsgs } from './reducer'
 import { Timeline } from './Timeline'
 
 export function Session({ id, hidden }: { id: string; hidden: boolean }) {
@@ -46,7 +46,14 @@ export function Session({ id, hidden }: { id: string; hidden: boolean }) {
 
   return (
     <main className="layout" hidden={hidden}>
-      <Chat messages={state.messages} running={state.running} error={state.error} onSend={send}>
+      <Chat
+        messages={state.messages}
+        running={state.running}
+        status={statusLabel(state)}
+        turnStart={state.turnStart}
+        error={state.error}
+        onSend={send}
+      >
         {state.dashboards.map((spec, i) => (
           <Dashboard key={i} spec={spec} />
         ))}

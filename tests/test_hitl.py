@@ -59,7 +59,7 @@ async def test_approve_applies_the_write_and_resumes(hitl):
     assert float(product()[0]) == 99.5
 
     resumed = parse_sse((await hitl.get(f"/sessions/{sid}/stream")).text)
-    assert [e for e, _ in resumed] == ["token", "done"]
+    assert [e for e, _ in resumed] == ["thinking", "token", "done"]
     messages = (await hitl.get(f"/sessions/{sid}")).json()["messages"]
     result = messages[2]["content"][0]
     assert (
@@ -91,7 +91,7 @@ async def test_resume_survives_a_backend_restart(hitl):
         app.state.llm = FakeLLM([text_turn("Applied.")])
         await hitl.post(f"/approvals/{aid}", json={"decision": "approve"})
         resumed = parse_sse((await hitl.get(f"/sessions/{sid}/stream")).text)
-    assert [e for e, _ in resumed] == ["token", "done"]
+    assert [e for e, _ in resumed] == ["thinking", "token", "done"]
     assert (await hitl.get(f"/sessions/{sid}")).json()["status"] == "idle"
 
 

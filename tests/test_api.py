@@ -25,7 +25,7 @@ async def test_message_streams_events_in_order_and_persists(api):
     ).status_code == 409
 
     events = parse_sse((await api.get(f"/sessions/{sid}/stream")).text)
-    assert [e for e, _ in events] == ["tool_call", "tool_result", "token", "done"]
+    assert [e for e, _ in events] == ["tool_call", "tool_result", "thinking", "token", "done"]
 
     session = (await api.get(f"/sessions/{sid}")).json()
     assert session["status"] == "idle"
@@ -58,4 +58,4 @@ async def test_stale_running_session_can_be_claimed_again(api):
             (sid,),
         )
     events = parse_sse((await api.get(f"/sessions/{sid}/stream")).text)
-    assert [e for e, _ in events] == ["token", "done"]
+    assert [e for e, _ in events] == ["thinking", "token", "done"]

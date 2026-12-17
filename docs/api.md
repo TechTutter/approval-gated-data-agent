@@ -24,6 +24,7 @@ Each event has `event: <type>` and a JSON `data` that repeats `type`.
 
 | type | data |
 |---|---|
+| `thinking` | `{"text": str}` streamed model reasoning, before that round's tokens or tool calls |
 | `token` | `{"text": str}` streamed assistant text |
 | `tool_call` | `{"id", "tool", "args"}` |
 | `tool_result` | `{"id", "result": str (usually JSON), "is_error": bool, "duration_ms": int}` |

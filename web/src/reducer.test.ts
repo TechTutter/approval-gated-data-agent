@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Approval } from './types'
-import { initialState, reducer, toMsgs, type Action } from './reducer'
+import { initialState, reducer, statusLabel, toMsgs, type Action } from './reducer'
 
 const run = (actions: Action[]) => actions.reduce(reducer, initialState)
 
@@ -59,6 +59,60 @@ describe('reducer', () => {
       { type: 'done' },
     ])
     expect(s).toMatchObject({ running: false, error: 'boom' })
+  })
+})
+
+describe('thinking', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('accumulates chunks into one live block', () => {
+    const s = run([
+      { type: 'thinking', text: 'Let me ' },
+      { type: 'thinking', text: 'see' },
+    ])
+    expect(s.messages).toMatchObject([{ role: 'thinking', text: 'Let me see' }])
+    expect(s.messages[0].thoughtMs).toBeUndefined()
+  })
+
+  it('collapses with its duration when a token or tool call arrives', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1000)
+    let s = run([{ type: 'thinking', text: 'a' }])
+    vi.setSystemTime(8400)
+    s = reducer(s, { type: 'token', text: 'Hi' })
+    expect(s.messages).toMatchObject([
+      { role: 'thinking', text: 'a', thoughtMs: 7400 },
+      { role: 'assistant', text: 'Hi' },
+    ])
+    s = run([
+      { type: 'thinking', text: 'b' },
+      { type: 'tool_call', id: 't', tool: 'run_query', args: {} },
+      { type: 'thinking', text: 'c' },
+    ])
+    expect(s.messages.map((m) => [m.text, m.thoughtMs !== undefined])).toEqual([
+      ['b', true],
+      ['c', false],
+    ])
+  })
+})
+
+describe('statusLabel', () => {
+  const at = (...a: Action[]) => statusLabel(run([{ type: 'send', text: 'q' }, ...a]))
+
+  it('follows the last event', () => {
+    expect(at()).toBe('Thinking…')
+    expect(at({ type: 'thinking', text: 'x' })).toBe('Thinking…')
+    expect(at({ type: 'tool_call', id: 't', tool: 'run_query', args: {} })).toBe(
+      'Running run_query…',
+    )
+    expect(at({ type: 'token', text: 'x' })).toBe('Writing answer…')
+    const approval = { id: 'a1', status: 'pending' } as Approval
+    expect(at({ type: 'approval_required', approval })).toBe('Waiting for your approval')
+  })
+
+  it('is null when idle', () => {
+    expect(statusLabel(initialState)).toBeNull()
+    expect(at({ type: 'done' })).toBeNull()
   })
 })
 

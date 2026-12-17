@@ -52,11 +52,13 @@ pre {
   border-radius: 4px;
 }
 input,
+textarea,
 button {
   font: inherit;
   color: inherit;
 }
-input {
+input,
+textarea {
   flex: 1;
   padding: 0.5rem;
   background: var(--panel);
@@ -130,9 +132,69 @@ button:disabled {
   color: var(--err);
   border-color: var(--err);
 }
+textarea {
+  resize: none;
+  field-sizing: content;
+  max-height: 8rem;
+}
 form {
   display: flex;
   gap: 0.5rem;
+}
+
+.thought {
+  align-self: flex-start;
+  max-width: 85%;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.thought .link {
+  margin: 0;
+  color: var(--muted);
+}
+.thought-text {
+  max-height: 9rem;
+  margin-top: 0.25rem;
+  font-style: italic;
+  white-space: pre-wrap;
+  color: var(--muted);
+}
+.status {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.85rem;
+}
+.pulse {
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--accent);
+  border-radius: 50%;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.25;
+    transform: scale(0.7);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+  }
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin: auto 0;
+}
+.example {
+  text-align: left;
+  color: var(--fg);
+  background: var(--panel);
+  border: 1px solid var(--border);
 }
 
 .timeline {

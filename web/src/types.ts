@@ -63,6 +63,7 @@ export type AuditRow = {
 }
 
 export type ServerEvent =
+  | { type: 'thinking'; text: string }
   | { type: 'token'; text: string }
   | { type: 'tool_call'; id: string; tool: string; args: unknown }
   | { type: 'tool_result'; id: string; result: string; is_error: boolean; duration_ms: number }

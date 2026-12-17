@@ -33,6 +33,7 @@ export async function decide(id: string, decision: 'approve' | 'reject', reason:
 }
 
 const EVENT_TYPES = [
+  'thinking',
   'token',
   'tool_call',
   'tool_result',

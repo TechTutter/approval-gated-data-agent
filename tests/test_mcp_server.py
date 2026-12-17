@@ -69,7 +69,7 @@ def test_connection_is_read_only_even_without_guard(seeded):
 
 
 def test_schema_tools(seeded):
-    tables = {t["table"]: t["rows"] for t in list_tables()}
+    tables = {t["table"]: t["rows"] for t in list_tables()["tables"]}
     assert tables["orders"] == 5000 and set(tables) == {
         "customers",
         "products",

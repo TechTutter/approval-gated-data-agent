@@ -73,16 +73,19 @@ def fetch(sql: str, params: tuple = ()) -> dict:
 
 
 @mcp.tool()
-def list_tables() -> list[dict]:
+def list_tables() -> dict:
     """List the tables you can query, with their row counts."""
     names = fetch(
         "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
         "WHERE n.nspname = 'public' AND c.relkind = 'r' AND has_table_privilege(c.oid, 'SELECT') ORDER BY 1"
     )["rows"]
-    return [
-        {"table": name, "rows": fetch(f'SELECT count(*) FROM "{name}"')["rows"][0][0]}
-        for (name,) in names
-    ]
+    # An object, not a bare list: MCP would send a list as one text block per item.
+    return {
+        "tables": [
+            {"table": name, "rows": fetch(f'SELECT count(*) FROM "{name}"')["rows"][0][0]}
+            for (name,) in names
+        ]
+    }
 
 
 @mcp.tool()

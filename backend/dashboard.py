@@ -59,11 +59,33 @@ class Dashboard(BaseModel):
         return self
 
 
+def inline_refs(schema: dict) -> dict:
+    """Small models echo `$ref`/`$defs` back as data; give them one flat schema instead."""
+    defs = schema.pop("$defs", {})
+
+    def walk(node):
+        if isinstance(node, dict):
+            if "$ref" in node:
+                return walk(defs[node["$ref"].split("/")[-1]])
+            return {k: walk(v) for k, v in node.items()}
+        return [walk(v) for v in node] if isinstance(node, list) else node
+
+    return walk(schema)
+
+
+EXAMPLE = (
+    '{"title": "Sales 2025", "sources": ["SELECT ..."], "widgets": ['
+    '{"type": "kpi", "label": "Revenue", "value": 1234.5, "source": 0}, '
+    '{"type": "bar", "title": "Revenue by month", "x": "month", "y": "revenue", '
+    '"data": [{"month": "2025-01", "revenue": 100.0}], "source": 0}]}'
+)
+
 TOOL = {
     "name": "render_dashboard",
     "description": "Show a dashboard to the user: KPI tiles, bar/line charts and tables built from "
-    "query results you already have. List the SQL you used in `sources` and point each widget at it.",
-    "input_schema": Dashboard.model_json_schema(),
+    "query results you already have. Put the actual numbers in the widgets, list the SQL you used "
+    f"in `sources` and point each widget at it. Example input: {EXAMPLE}",
+    "input_schema": inline_refs(Dashboard.model_json_schema()),
 }
 
 
