@@ -4,6 +4,7 @@ import { Dashboard } from './dashboard/Dashboard'
 import { ApprovalCard } from './ApprovalCard'
 import { Chat } from './Chat'
 import { initialState, reducer, statusLabel, toMsgs } from './reducer'
+import { compact } from './format'
 import { Timeline } from './Timeline'
 
 export function Session({ id, hidden }: { id: string; hidden: boolean }) {
@@ -54,6 +55,7 @@ export function Session({ id, hidden }: { id: string; hidden: boolean }) {
         running={state.running}
         status={statusLabel(state)}
         turnStart={state.turnStart}
+        chunkTimes={state.chunkTimes}
         error={state.error}
         onSend={send}
       >
@@ -68,6 +70,12 @@ export function Session({ id, hidden }: { id: string; hidden: boolean }) {
         <h2 className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
           Run timeline
         </h2>
+        {(state.totals.input_tokens > 0 || state.totals.output_tokens > 0) && (
+          <p className="mb-2 text-xs text-muted-foreground">
+            Session: {compact(state.totals.input_tokens)} in · {compact(state.totals.output_tokens)}{' '}
+            out
+          </p>
+        )}
         <Timeline rows={state.timeline} />
       </aside>
     </main>

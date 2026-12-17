@@ -62,6 +62,8 @@ export type AuditRow = {
   approval_id: string | null
 }
 
+export type Usage = { input_tokens: number; output_tokens: number }
+
 export type ServerEvent =
   | { type: 'thinking'; text: string }
   | { type: 'token'; text: string }
@@ -70,4 +72,4 @@ export type ServerEvent =
   | { type: 'dashboard'; spec: DashboardSpec }
   | { type: 'approval_required'; approval: Approval }
   | { type: 'error'; message: string }
-  | { type: 'done' }
+  | { type: 'done'; usage?: Usage }

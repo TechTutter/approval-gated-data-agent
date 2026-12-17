@@ -3,13 +3,15 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
-import type { Msg } from './reducer'
+import { duration } from './format'
+import { chunkRate, type Msg } from './reducer'
 
 type Props = {
   messages: Msg[]
   running: boolean
   status: string | null
   turnStart: number | null
+  chunkTimes: number[]
   error: string | null
   onSend: (t: string) => void
   children?: ReactNode
@@ -53,11 +55,29 @@ function Thought({ m }: { m: Msg }) {
   )
 }
 
-function Status({ label, since }: { label: string; since: number | null }) {
+function Status({
+  label,
+  since,
+  chunkTimes,
+}: {
+  label: string
+  since: number | null
+  chunkTimes: number[]
+}) {
   const [now, setNow] = useState(() => Date.now())
+  const [rate, setRate] = useState<number | null>(null)
+  const times = useRef(chunkTimes)
+  useEffect(() => {
+    times.current = chunkTimes
+  })
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
+    // refreshed every 5s, not on every chunk; "—" until the first window completes
+    const r = setInterval(() => setRate(chunkRate(times.current, Date.now())), 5000)
+    return () => {
+      clearInterval(t)
+      clearInterval(r)
+    }
   }, [])
   return (
     <div className="flex items-center gap-2 text-sm" role="status">
@@ -66,11 +86,25 @@ function Status({ label, since }: { label: string; since: number | null }) {
       {since !== null && label !== 'Waiting for your approval' && (
         <span className="text-muted-foreground"> {secs(now - since)}s</span>
       )}
+      {since !== null && (
+        <span className="text-xs text-muted-foreground" title="Chunks per second, last 5s">
+          {rate === null ? '—' : `~${Math.round(rate)}`} tok/s
+        </span>
+      )}
     </div>
   )
 }
 
-export function Chat({ messages, running, status, turnStart, error, onSend, children }: Props) {
+export function Chat({
+  messages,
+  running,
+  status,
+  turnStart,
+  chunkTimes,
+  error,
+  onSend,
+  children,
+}: Props) {
   const [text, setText] = useState('')
   const bubbles = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
@@ -125,6 +159,12 @@ export function Chat({ messages, running, status, turnStart, error, onSend, chil
               )}
             >
               {m.text}
+              {m.usage && (
+                <div className="mt-1 text-xs text-muted-foreground">
+                  in {m.usage.input_tokens.toLocaleString()} · out{' '}
+                  {m.usage.output_tokens.toLocaleString()} tokens · {duration(m.usage.ms)}
+                </div>
+              )}
             </div>
           ),
         )}
@@ -135,7 +175,9 @@ export function Chat({ messages, running, status, turnStart, error, onSend, chil
           </div>
         )}
       </div>
-      {status && <Status label={status} since={running ? turnStart : null} />}
+      {status && (
+        <Status label={status} since={running ? turnStart : null} chunkTimes={chunkTimes} />
+      )}
       <form
         className="flex items-end gap-2"
         onSubmit={(e) => {

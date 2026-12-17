@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Approval } from './types'
-import { initialState, reducer, statusLabel, toMsgs, type Action } from './reducer'
+import { chunkRate, initialState, reducer, statusLabel, toMsgs, type Action } from './reducer'
 
 const run = (actions: Action[]) => actions.reduce(reducer, initialState)
 
@@ -131,5 +131,31 @@ describe('toMsgs', () => {
       { role: 'user', text: 'q' },
       { role: 'assistant', text: 'ab' },
     ])
+  })
+})
+
+describe('usage and rate', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('accumulates usage across turns and attaches it to the assistant turn', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1000)
+    let s = run([
+      { type: 'send', text: 'hi' },
+      { type: 'token', text: 'a' },
+    ])
+    vi.setSystemTime(4000)
+    s = reducer(s, { type: 'done', usage: { input_tokens: 100, output_tokens: 20 } })
+    expect(s.messages[1].usage).toEqual({ input_tokens: 100, output_tokens: 20, ms: 3000 })
+    s = reducer(s, { type: 'resume' })
+    s = reducer(s, { type: 'done', usage: { input_tokens: 50, output_tokens: 5 } })
+    expect(s.totals).toEqual({ input_tokens: 150, output_tokens: 25 })
+    expect(reducer(s, { type: 'done' }).totals).toEqual(s.totals)
+  })
+
+  it('computes chunks per second over the window', () => {
+    expect(chunkRate([], 10000)).toBe(0)
+    expect(chunkRate([4000, 6000, 7000, 9000, 10000], 10000)).toBe(0.8)
+    expect(chunkRate([1000, 2000, 9500], 10000)).toBe(0.2)
   })
 })
