@@ -44,14 +44,14 @@ class Block(NS):
 
 def tool_turn(*calls):
     blocks = [Block(type="tool_use", id=f"t{i}", name=n, input=a) for i, (n, a) in enumerate(calls)]
-    return NS(content=blocks, stop_reason="tool_use", usage=Block(output_tokens=1))
+    return NS(content=blocks, stop_reason="tool_use", usage=NS(input_tokens=10, output_tokens=1))
 
 
 def text_turn(text):
     return NS(
         content=[Block(type="text", text=text)],
         stop_reason="end_turn",
-        usage=Block(output_tokens=1),
+        usage=NS(input_tokens=10, output_tokens=1),
     )
 
 
@@ -72,6 +72,7 @@ async def test_loop_runs_tools_until_end_turn(seeded, monkeypatch):
     assert types == ["tool_call", "tool_result", "token", "done"]
     assert '"rows":[[' in events[1]["result"] and not events[1]["is_error"]
     assert [m["role"] for m in messages] == ["user", "assistant", "user", "assistant"]
+    assert events[-1]["usage"] == {"input_tokens": 20, "output_tokens": 2}
 
 
 async def test_tool_errors_go_back_to_the_model(seeded, monkeypatch):

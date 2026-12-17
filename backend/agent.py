@@ -75,25 +75,28 @@ async def run(
     """Run the agent until it ends its turn or pauses for approval. Appends to `messages` in place."""
     llm = llm or AsyncAnthropic()
     tools = [*await tool_specs(mcp), dashboard.TOOL]
-    calls = 0
+    calls, usage = 0, {"input_tokens": 0, "output_tokens": 0}
     while True:
         async with llm.messages.stream(
             model=os.environ["ANTHROPIC_MODEL"],
             max_tokens=4096,
             system=SYSTEM,
-            tools=tools,
-            messages=messages,
+            tools=tools,  # type: ignore[arg-type]  # plain dicts, same shape as the SDK TypedDicts
+            messages=messages,  # type: ignore[arg-type]  # history comes back from JSONB as dicts
         ) as stream:
             async for text in stream.text_stream:
                 yield {"type": "token", "text": text}
             msg = await stream.get_final_message()
+        for key in usage:  # whole turn, not just the last round; cached input counts as input
+            usage[key] += getattr(msg.usage, key, 0) or 0
+        usage["input_tokens"] += getattr(msg.usage, "cache_read_input_tokens", 0) or 0
         assistant = {
             "role": "assistant",
             "content": [b.model_dump(exclude_none=True) for b in msg.content],
         }
         if msg.stop_reason != "tool_use":
             messages.append(assistant)
-            yield {"type": "done", "usage": msg.usage.model_dump(exclude_none=True)}
+            yield {"type": "done", "usage": usage}
             return
 
         results, paused = [], False
@@ -144,7 +147,7 @@ async def run(
         # Append both together: a persisted history never has a tool_use without its result.
         messages += [assistant, {"role": "user", "content": results}]
         if paused:
-            yield {"type": "done"}
+            yield {"type": "done", "usage": usage}
             return
         if calls > MAX_TOOL_CALLS + 3:  # the model ignored the budget message
             yield {"type": "error", "message": f"stopped after {MAX_TOOL_CALLS} tool calls"}
