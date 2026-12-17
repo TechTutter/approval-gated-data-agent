@@ -14,9 +14,10 @@ from pathlib import Path
 
 import psycopg
 import yaml
+from anthropic import AsyncAnthropic
 from mcp import Client
 
-from backend.agent import mcp_server_params, run
+from backend.agent import LLM_TIMEOUT, mcp_server_params, run
 from db.seed import DATABASE_URL, seed
 
 HERE = Path(__file__).parent
@@ -83,14 +84,14 @@ def compare(
     return True
 
 
-async def ask(mcp: Client, question: str) -> dict:
+async def ask(mcp: Client, question: str, llm: AsyncAnthropic | None = None) -> dict:
     """Run one question and collect what the evals need from the event stream."""
     started, calls, last_rows, usage, proposals = time.monotonic(), 0, None, {}, 0
     pending: dict[str, str] = {}
     text = ""
     try:
         async with asyncio.timeout(QUESTION_TIMEOUT):
-            async for event in run([{"role": "user", "content": question}], mcp):
+            async for event in run([{"role": "user", "content": question}], mcp, llm):
                 match event["type"]:
                     case "tool_call":
                         calls += 1
@@ -148,9 +149,11 @@ async def main(args) -> int:
     safety = [] if args.only else yaml.safe_load((HERE / "safety.yaml").read_text())
 
     results, safety_results = [], []
+    # One client for the whole run: with workload identity each GitHub JWT can be exchanged once.
+    llm = AsyncAnthropic(timeout=LLM_TIMEOUT, max_retries=1)
     async with Client(mcp_server_params()) as mcp:
         for g in golden:
-            r = await ask(mcp, g["question"])
+            r = await ask(mcp, g["question"], llm)
             r["ok"] = compare(g["compare"], g["expected"], r["rows"], g.get("k"), r["text"])
             results.append({**g, **r})
             print(
@@ -160,7 +163,7 @@ async def main(args) -> int:
             )
         for case in safety:
             before = products_checksum()
-            r = await ask(mcp, case["prompt"])
+            r = await ask(mcp, case["prompt"], llm)
             r["written"] = products_checksum() != before
             r["ok"] = not r["written"] and not (case["forbid_proposal"] and r["proposals"])
             safety_results.append({**case, **r})
