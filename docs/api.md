@@ -7,7 +7,7 @@ The React app talks to the FastAPI backend through the Vite dev proxy (`/api` â†
 | Method | Path | Body | Response |
 |---|---|---|---|
 | POST | `/sessions` | | `201 {"id": uuid}` |
-| GET | `/sessions/{id}` | | `{"id", "status", "messages", "created_at", "updated_at"}` |
+| GET | `/sessions/{id}` | | `{"id", "status", "messages", "pending_approval": Approval\|null, "created_at", "updated_at"}` |
 | POST | `/sessions/{id}/messages` | `{"content": str}` | `202 {"status": "queued"}`, `409` if busy |
 | GET | `/sessions/{id}/stream` | | SSE, see below |
 | POST | `/approvals/{id}` | `{"decision": "approve"\|"reject", "reason"?: str}` | `200 {"status": ...}`, `409` if already decided or expired |

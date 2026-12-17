@@ -249,3 +249,30 @@ th {
   color: var(--muted);
   font-weight: 500;
 }
+
+.approval {
+  padding: 0.75rem;
+  background: var(--panel);
+  border: 1px solid var(--warn);
+  border-radius: 8px;
+}
+.approval h3 {
+  margin: 0 0 0.5rem;
+}
+.diff {
+  margin: 0.5rem 0;
+}
+.diff .old {
+  color: var(--err);
+  text-decoration: line-through;
+}
+.diff .new {
+  color: var(--ok);
+  font-weight: 600;
+}
+.actions {
+  margin-top: 0.5rem;
+}
+button.reject {
+  background: var(--err);
+}

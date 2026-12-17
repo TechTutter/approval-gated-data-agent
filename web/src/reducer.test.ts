@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { Approval } from './types'
 import { initialState, reducer, toMsgs, type Action } from './reducer'
 
 const run = (actions: Action[]) => actions.reduce(reducer, initialState)
@@ -39,6 +40,16 @@ describe('reducer', () => {
   it('collects dashboards', () => {
     const spec = { title: 'T', widgets: [], sources: [] }
     expect(run([{ type: 'dashboard', spec }]).dashboards).toEqual([spec])
+  })
+
+  it('keeps the approval and stops running when approval_required arrives', () => {
+    const approval = { id: 'a1', status: 'pending' } as Approval
+    const s = run([
+      { type: 'send', text: 'q' },
+      { type: 'approval_required', approval },
+    ])
+    expect(s.approvals).toEqual([approval])
+    expect(s.running).toBe(false)
   })
 
   it('stops running on done and keeps errors', () => {

@@ -82,12 +82,17 @@ async def run(
             yield {"type": "done", "usage": msg.usage.model_dump(exclude_none=True)}
             return
 
-        results = []
+        results, paused = [], False
         for block in (b for b in msg.content if b.type == "tool_use"):
             yield {"type": "tool_call", "id": block.id, "tool": block.name, "args": block.input}
             calls += 1
             started = time.monotonic()
-            if calls > MAX_TOOL_CALLS:
+            if paused:
+                text, is_error = (
+                    "Not executed: an earlier proposal is waiting for a human decision.",
+                    True,
+                )
+            elif calls > MAX_TOOL_CALLS:
                 text, is_error = "Tool call budget exhausted. Answer with what you have.", True
             elif block.name == dashboard.TOOL["name"]:
                 text, is_error, spec = dashboard.render(block.input)
@@ -95,6 +100,17 @@ async def run(
                     yield {"type": "dashboard", "spec": spec}
             else:
                 text, is_error = await call_tool(mcp, block.name, block.input)
+                if block.name.startswith("propose_") and not is_error:
+                    # Pause: this tool_use gets its result only when a human decides.
+                    paused = True
+                    yield {
+                        "type": "approval_required",
+                        "tool_use_id": block.id,
+                        "tool": block.name,
+                        "args": block.input,
+                        "preview": json.loads(text),
+                    }
+                    continue
             duration_ms = round((time.monotonic() - started) * 1000)
             yield {
                 "type": "tool_result",
@@ -113,6 +129,9 @@ async def run(
             )
         # Append both together: a persisted history never has a tool_use without its result.
         messages += [assistant, {"role": "user", "content": results}]
+        if paused:
+            yield {"type": "done"}
+            return
         if calls > MAX_TOOL_CALLS + 3:  # the model ignored the budget message
             yield {"type": "error", "message": f"stopped after {MAX_TOOL_CALLS} tool calls"}
             return

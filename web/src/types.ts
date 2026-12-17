@@ -7,6 +7,7 @@ export type Session = {
   id: string
   status: SessionStatus
   messages: RawMessage[]
+  pending_approval: Approval | null
   created_at: string
   updated_at: string
 }
@@ -36,10 +37,23 @@ export type TableWidget = {
 export type Widget = KpiWidget | ChartWidget | TableWidget
 export type DashboardSpec = { title: string; widgets: Widget[]; sources: string[] }
 
+export type Approval = {
+  id: string
+  session_id: string
+  tool: string
+  args: Record<string, unknown>
+  preview: { product_id: number; product: string; field: string; old: unknown; new: unknown }
+  status: 'pending' | 'approved' | 'rejected' | 'expired'
+  decided_by: string | null
+  decided_at: string | null
+  reason: string | null
+}
+
 export type ServerEvent =
   | { type: 'token'; text: string }
   | { type: 'tool_call'; id: string; tool: string; args: unknown }
   | { type: 'tool_result'; id: string; result: string; is_error: boolean; duration_ms: number }
   | { type: 'dashboard'; spec: DashboardSpec }
+  | { type: 'approval_required'; approval: Approval }
   | { type: 'error'; message: string }
   | { type: 'done' }

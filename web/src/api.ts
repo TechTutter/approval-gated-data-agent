@@ -17,7 +17,27 @@ export const postMessage = (id: string, content: string) =>
     body: JSON.stringify({ content }),
   }).then((r) => json<{ status: string }>(r))
 
-const EVENT_TYPES = ['token', 'tool_call', 'tool_result', 'dashboard', 'error', 'done'] as const
+// 409 means already decided or expired.
+export async function decide(id: string, decision: 'approve' | 'reject', reason: string) {
+  const res = await fetch(`/api/approvals/${id}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ decision, ...(reason && { reason }) }),
+  })
+  if (res.status === 409) return 'conflict'
+  await json(res)
+  return 'ok'
+}
+
+const EVENT_TYPES = [
+  'token',
+  'tool_call',
+  'tool_result',
+  'dashboard',
+  'approval_required',
+  'error',
+  'done',
+] as const
 
 // The server closes the stream after `done`; close first or EventSource reconnects.
 export function openStream(id: string, onEvent: (e: ServerEvent) => void, onEnd: () => void) {
@@ -29,7 +49,7 @@ export function openStream(id: string, onEvent: (e: ServerEvent) => void, onEnd:
   for (const type of EVENT_TYPES) {
     es.addEventListener(type, (ev) => {
       onEvent(JSON.parse((ev as MessageEvent<string>).data))
-      if (type === 'done') end()
+      if (type === 'done' || type === 'approval_required') end()
     })
   }
   es.onerror = end

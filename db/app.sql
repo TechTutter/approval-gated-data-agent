@@ -6,3 +6,17 @@ CREATE TABLE IF NOT EXISTS sessions (
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS approvals (
+    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    session_id  uuid NOT NULL REFERENCES sessions (id),
+    tool_use_id text NOT NULL,
+    tool        text NOT NULL,
+    args        jsonb NOT NULL,
+    preview     jsonb NOT NULL,
+    status      text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'expired')),
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    decided_by  text,
+    decided_at  timestamptz,
+    reason      text
+);

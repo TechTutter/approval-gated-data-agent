@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useRef } from 'react'
 import { createSession, getSession, openStream, postMessage } from './api'
 import { Dashboard } from './dashboard/Dashboard'
+import { ApprovalCard } from './ApprovalCard'
 import { Chat } from './Chat'
 import { initialState, reducer, toMsgs } from './reducer'
 import { Timeline } from './Timeline'
@@ -16,6 +17,11 @@ export default function App() {
     closeStream.current = openStream(sessionId.current, dispatch, () => dispatch({ type: 'done' }))
   }
 
+  const resume = () => {
+    dispatch({ type: 'resume' })
+    stream()
+  }
+
   useEffect(() => {
     if (started.current) return
     started.current = true
@@ -28,9 +34,10 @@ export default function App() {
       sessionId.current = id
       const s = await getSession(id)
       dispatch({ type: 'history', messages: toMsgs(s.messages) })
-      if (s.status !== 'idle') {
-        dispatch({ type: 'resume' })
-        stream()
+      if (s.pending_approval) {
+        dispatch({ type: 'approval_required', approval: s.pending_approval })
+      } else if (s.status !== 'idle') {
+        resume()
       }
     })().catch((e: Error) => dispatch({ type: 'error', message: e.message }))
   }, [])
@@ -51,6 +58,9 @@ export default function App() {
       <Chat messages={state.messages} running={state.running} error={state.error} onSend={send}>
         {state.dashboards.map((spec, i) => (
           <Dashboard key={i} spec={spec} />
+        ))}
+        {state.approvals.map((a) => (
+          <ApprovalCard key={a.id} approval={a} onDecided={resume} />
         ))}
       </Chat>
       <aside>

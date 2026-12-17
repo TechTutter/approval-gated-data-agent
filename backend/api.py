@@ -2,9 +2,10 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Literal
 from uuid import UUID
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from mcp import Client
 from pydantic import BaseModel
@@ -35,6 +36,7 @@ async def create_session() -> dict:
 
 @app.get("/sessions/{session_id}")
 async def get_session(session_id: UUID) -> dict:
+    await store.expire_stale(session_id)
     session = await store.get_session(session_id)
     if not session:
         raise HTTPException(404, "session not found")
@@ -43,6 +45,7 @@ async def get_session(session_id: UUID) -> dict:
 
 @app.post("/sessions/{session_id}/messages", status_code=202)
 async def post_message(session_id: UUID, body: MessageIn) -> dict:
+    await store.expire_stale(session_id)
     if not await store.get_session(session_id):
         raise HTTPException(404, "session not found")
     if not await store.add_user_message(session_id, body.content):
@@ -56,11 +59,41 @@ async def stream(session_id: UUID, request: Request) -> AsyncIterator[ServerSent
     if messages is None:  # nothing queued, or another stream already runs this turn
         yield ServerSentEvent(event="done", data={"type": "done"})
         return
+    proposal = None
     try:
         async for event in run(messages, request.app.state.mcp, request.app.state.llm):
-            yield ServerSentEvent(event=event["type"], data=event)
+            if event["type"] == "approval_required":
+                proposal = event  # announced only once it is persisted, below
+            elif not (event["type"] == "done" and proposal):
+                yield ServerSentEvent(event=event["type"], data=event)
     except Exception as e:  # surface model/MCP failures to the UI instead of a dead stream
+        proposal = None
         yield ServerSentEvent(event="error", data={"type": "error", "message": str(e)})
         yield ServerSentEvent(event="done", data={"type": "done"})
     finally:
-        await store.save(session_id, messages, "idle")
+        if not proposal:
+            await store.save(session_id, messages, "idle")
+    if proposal:
+        approval = await store.pause(session_id, messages, proposal)
+        yield ServerSentEvent(
+            event="approval_required", data={"type": "approval_required", "approval": approval}
+        )
+        yield ServerSentEvent(event="done", data={"type": "done"})
+
+
+class DecisionIn(BaseModel):
+    decision: Literal["approve", "reject"]
+    reason: str | None = None
+
+
+@app.post("/approvals/{approval_id}")
+async def decide(approval_id: UUID, body: DecisionIn, x_user: str = Header("demo")) -> dict:
+    try:
+        approval = await store.decide(
+            approval_id, body.decision == "approve", f"user:{x_user}", body.reason
+        )
+    except store.Conflict as e:
+        raise HTTPException(409, str(e)) from e
+    if not approval:
+        raise HTTPException(404, "approval not found")
+    return approval

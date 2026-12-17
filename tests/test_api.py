@@ -1,22 +1,7 @@
 import json
 
-import httpx
-import pytest
-from mcp import Client
-
 from backend.api import app
-from mcp_server.server import mcp as mcp_server
 from tests.test_agent import FakeLLM, text_turn, tool_turn
-
-
-@pytest.fixture
-async def api(seeded, monkeypatch):
-    monkeypatch.setenv("ANTHROPIC_MODEL", "fake")
-    async with Client(mcp_server) as mcp:
-        app.state.mcp = mcp
-        transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-            yield client
 
 
 def parse_sse(body: str) -> list[tuple[str, dict]]:

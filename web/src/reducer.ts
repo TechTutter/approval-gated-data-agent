@@ -1,4 +1,4 @@
-import type { DashboardSpec, RawMessage, ServerEvent } from './types'
+import type { Approval, DashboardSpec, RawMessage, ServerEvent } from './types'
 
 export type Msg = { role: 'user' | 'assistant'; text: string }
 export type ToolRow = {
@@ -16,6 +16,7 @@ export type State = {
   tailOpen: boolean
   timeline: ToolRow[]
   dashboards: DashboardSpec[]
+  approvals: Approval[]
   running: boolean
   error: string | null
 }
@@ -31,6 +32,7 @@ export const initialState: State = {
   tailOpen: false,
   timeline: [],
   dashboards: [],
+  approvals: [],
   running: false,
   error: null,
 }
@@ -92,6 +94,8 @@ export function reducer(s: State, a: Action): State {
       }
     case 'dashboard':
       return { ...s, dashboards: [...s.dashboards, a.spec] }
+    case 'approval_required':
+      return { ...s, approvals: [...s.approvals, a.approval], tailOpen: false, running: false }
     case 'error':
       return { ...s, error: a.message }
     case 'done':
