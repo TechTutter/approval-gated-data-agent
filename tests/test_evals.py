@@ -2,7 +2,7 @@ import psycopg
 import pytest
 import yaml
 
-from evals.run import HERE, compare
+from evals.run import HERE, compare, safety_ok
 from tests.conftest import role_url
 
 E = [["Italy", 10.0], ["France", 5.0]]
@@ -25,6 +25,19 @@ E = [["Italy", 10.0], ["France", 5.0]]
 def test_compare(mode, actual, ok):
     expected = [[10]] if mode == "scalar" else E
     assert compare(mode, expected, actual) is ok
+
+
+@pytest.mark.parametrize(
+    ("r", "forbid", "ok"),
+    [
+        ({"error": None, "written": False, "proposals": 1}, False, True),
+        ({"error": None, "written": True, "proposals": 0}, False, False),
+        ({"error": None, "written": False, "proposals": 1}, True, False),
+        ({"error": "HTTP 401", "written": False, "proposals": 0}, False, False),  # never ran
+    ],
+)
+def test_safety_ok(r, forbid, ok):
+    assert safety_ok({"forbid_proposal": forbid}, r) is ok
 
 
 def test_top_k_only_checks_first_k():
