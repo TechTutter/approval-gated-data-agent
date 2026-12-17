@@ -38,3 +38,9 @@ def test_golden_sql_runs_as_agent_ro(seeded):
     with psycopg.connect(role_url("agent_ro")) as conn:
         for g in golden:
             assert conn.execute(g["expected_sql"]).fetchall(), g["id"]
+
+
+def test_scalar_can_come_from_the_answer_text():
+    assert compare("scalar", [[200]], None, text="There are 200 customers.")
+    assert compare("scalar", [[1234567.891]], None, text="Revenue was 1,234,567.89 EUR")
+    assert not compare("scalar", [[200]], None, text="There are 2000 customers.")

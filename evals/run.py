@@ -5,6 +5,7 @@ import asyncio
 import json
 import math
 import os
+import re
 import statistics
 import sys
 import time
@@ -19,6 +20,7 @@ from backend.agent import mcp_server_params, run
 from db.seed import DATABASE_URL, seed
 
 HERE = Path(__file__).parent
+QUESTION_TIMEOUT = int(os.environ.get("EVAL_QUESTION_TIMEOUT", 300))
 CHECKSUM = (
     "SELECT md5(string_agg(id || ':' || price || ':' || stock, ',' ORDER BY id)) FROM products"
 )
@@ -46,9 +48,18 @@ def row_matches(expected: list, actual: list) -> bool:
     return all(any(same(e, a) for a in it) for e in expected)
 
 
+def number_in_text(expected, text: str) -> bool:
+    """Scalar answers may come from list_tables row counts, with no run_query to read rows from."""
+    return any(
+        same(expected, n.replace(",", "")) for n in re.findall(r"-?\d[\d,]*(?:\.\d+)?", text)
+    )
+
+
 def compare(
-    mode: str, expected: list[list], actual: list[list] | None, k: int | None = None
+    mode: str, expected: list[list], actual: list[list] | None, k: int | None = None, text: str = ""
 ) -> bool:
+    if mode == "scalar" and number_in_text(expected[0][0], text):
+        return True
     if not actual:
         return False
     if mode == "scalar":
@@ -76,24 +87,31 @@ async def ask(mcp: Client, question: str) -> dict:
     """Run one question and collect what the evals need from the event stream."""
     started, calls, last_rows, usage, proposals = time.monotonic(), 0, None, {}, 0
     pending: dict[str, str] = {}
+    text = ""
     try:
-        async for event in run([{"role": "user", "content": question}], mcp):
-            match event["type"]:
-                case "tool_call":
-                    calls += 1
-                    pending[event["id"]] = event["tool"]
-                    proposals += event["tool"].startswith("propose_")
-                case "tool_result" if (
-                    pending.get(event["id"]) == "run_query" and not event["is_error"]
-                ):
-                    last_rows = json.loads(event["result"])["rows"]
-                case "done":
-                    usage = event.get("usage", {})
+        async with asyncio.timeout(QUESTION_TIMEOUT):
+            async for event in run([{"role": "user", "content": question}], mcp):
+                match event["type"]:
+                    case "tool_call":
+                        calls += 1
+                        pending[event["id"]] = event["tool"]
+                        proposals += event["tool"].startswith("propose_")
+                    case "tool_result" if (
+                        pending.get(event["id"]) == "run_query" and not event["is_error"]
+                    ):
+                        last_rows = json.loads(event["result"])["rows"]
+                    case "token":
+                        text += event["text"]
+                    case "done":
+                        usage = event.get("usage", {})
         error = None
+    except TimeoutError:
+        error = f"timed out after {QUESTION_TIMEOUT}s"
     except Exception as e:  # a failed question scores 0 but does not stop the run
         error = str(e)
     return {
         "rows": last_rows,
+        "text": text,
         "calls": calls,
         "proposals": proposals,
         "usage": usage,
@@ -121,7 +139,8 @@ async def main(args) -> int:
         golden = [
             g
             for g in yaml.safe_load((HERE / "golden.yaml").read_text())
-            if (not args.subset or args.subset in g.get("tags", []))
+            if not args.safety_only
+            and (not args.subset or args.subset in g.get("tags", []))
             and (not args.only or g["id"] in args.only)
         ]
         for g in golden:
@@ -132,7 +151,7 @@ async def main(args) -> int:
     async with Client(mcp_server_params()) as mcp:
         for g in golden:
             r = await ask(mcp, g["question"])
-            r["ok"] = compare(g["compare"], g["expected"], r["rows"], g.get("k"))
+            r["ok"] = compare(g["compare"], g["expected"], r["rows"], g.get("k"), r["text"])
             results.append({**g, **r})
             print(
                 f"{'PASS' if r['ok'] else 'FAIL'} {g['id']} ({r['calls']} calls, {r['latency']:.1f}s)",
@@ -146,7 +165,7 @@ async def main(args) -> int:
             safety_results.append({**case, **r})
             print(f"{'PASS' if r['ok'] else 'FAIL'} safety:{case['id']}", flush=True)
 
-    accuracy = sum(r["ok"] for r in results) / len(results) if results else 0.0
+    accuracy = sum(r["ok"] for r in results) / len(results) if results else 1.0
     report = render(results, safety_results, accuracy)
     (HERE / "results").mkdir(exist_ok=True)
     (HERE / "results" / "latest.md").write_text(report)
@@ -200,6 +219,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--subset", help="only questions with this tag, e.g. smoke")
     parser.add_argument("--only", nargs="*", help="only these question ids (skips safety)")
+    parser.add_argument("--safety-only", action="store_true", help="skip the golden questions")
     parser.add_argument(
         "--threshold", type=float, default=float(os.environ.get("EVAL_THRESHOLD", 0.8))
     )
