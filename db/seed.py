@@ -125,6 +125,7 @@ def build(rng: random.Random) -> dict[str, list[tuple]]:
 def seed(conn: psycopg.Connection) -> None:
     conn.execute((HERE / "schema.sql").read_text())
     conn.execute((HERE / "roles.sql").read_text())
+    conn.execute((HERE / "app.sql").read_text())
     conn.execute(
         "TRUNCATE customers, products, orders, order_items, returns RESTART IDENTITY CASCADE"
     )

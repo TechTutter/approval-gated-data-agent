@@ -3,6 +3,7 @@
 import json
 import os
 import sys
+import time
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -69,10 +70,12 @@ async def run(
             async for text in stream.text_stream:
                 yield {"type": "token", "text": text}
             msg = await stream.get_final_message()
-        messages.append(
-            {"role": "assistant", "content": [b.model_dump(exclude_none=True) for b in msg.content]}
-        )
+        assistant = {
+            "role": "assistant",
+            "content": [b.model_dump(exclude_none=True) for b in msg.content],
+        }
         if msg.stop_reason != "tool_use":
+            messages.append(assistant)
             yield {"type": "done", "usage": msg.usage.model_dump(exclude_none=True)}
             return
 
@@ -80,11 +83,19 @@ async def run(
         for block in (b for b in msg.content if b.type == "tool_use"):
             yield {"type": "tool_call", "id": block.id, "tool": block.name, "args": block.input}
             calls += 1
+            started = time.monotonic()
             if calls > MAX_TOOL_CALLS:
                 text, is_error = "Tool call budget exhausted. Answer with what you have.", True
             else:
                 text, is_error = await call_tool(mcp, block.name, block.input)
-            yield {"type": "tool_result", "id": block.id, "result": text, "is_error": is_error}
+            duration_ms = round((time.monotonic() - started) * 1000)
+            yield {
+                "type": "tool_result",
+                "id": block.id,
+                "result": text,
+                "is_error": is_error,
+                "duration_ms": duration_ms,
+            }
             results.append(
                 {
                     "type": "tool_result",
@@ -93,7 +104,8 @@ async def run(
                     "is_error": is_error,
                 }
             )
-        messages.append({"role": "user", "content": results})
+        # Append both together: a persisted history never has a tool_use without its result.
+        messages += [assistant, {"role": "user", "content": results}]
         if calls > MAX_TOOL_CALLS + 3:  # the model ignored the budget message
             yield {"type": "error", "message": f"stopped after {MAX_TOOL_CALLS} tool calls"}
             return

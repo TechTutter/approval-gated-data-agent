@@ -4,9 +4,11 @@ version = "0.1.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "anthropic>=2.22.0",
+    "fastapi>=0.168.2",
     "mcp>=2.3.0",
     "psycopg[binary]>=3.3.10",
     "sqlglot>=30.40.0",
+    "uvicorn>=0.58.0",
 ]
 
 [dependency-groups]
@@ -14,6 +16,7 @@ dev = [
     "ruff",
     "pytest",
     "anyio>=4.16.0",
+    "httpx>=0.29.0",
 ]
 
 [tool.uv]
