@@ -8,6 +8,7 @@ from typing import Any
 import psycopg
 import sqlglot
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from psycopg.conninfo import make_conninfo
 from sqlglot import exp
 
@@ -39,12 +40,12 @@ def guard_sql(sql: str) -> str:
     try:
         statements = [s for s in sqlglot.parse(sql, read="postgres") if s is not None]
     except sqlglot.errors.ParseError as e:
-        raise ValueError(f"could not parse SQL: {e}") from e
+        raise ToolError(f"could not parse SQL: {e}") from e
     if len(statements) != 1:
-        raise ValueError("exactly one statement is allowed")
+        raise ToolError("exactly one statement is allowed")
     tree = statements[0]
     if not isinstance(tree, exp.Query) or any(tree.find_all(*WRITE_NODES)):
-        raise ValueError("only SELECT queries are allowed")
+        raise ToolError("only SELECT queries are allowed")
     limit = tree.args.get("limit")
     value = limit.expression if limit else None
     if not (isinstance(value, exp.Literal) and value.is_int and int(value.this) <= ROW_CAP):
@@ -62,7 +63,10 @@ def to_json(value: Any) -> Any:
 
 def fetch(sql: str, params: tuple = ()) -> dict:
     with psycopg.connect(RO_URL) as conn:
-        cur = conn.execute(sql, params)
+        try:
+            cur = conn.execute(sql, params)
+        except psycopg.Error as e:  # the model needs the DB's message to fix its SQL
+            raise ToolError(f"{type(e).__name__}: {e}") from e
         columns = [c.name for c in cur.description or []]
         rows = [[to_json(v) for v in row] for row in cur.fetchmany(ROW_CAP)]
     return {"columns": columns, "rows": rows}
@@ -90,7 +94,7 @@ def describe_table(name: str) -> dict:
         (name,),
     )["rows"]
     if not columns:
-        raise ValueError(f"unknown table: {name}")
+        raise ToolError(f"unknown table: {name}")
     fks = fetch(
         "SELECT a.attname, c.confrelid::regclass::text, af.attname FROM pg_constraint c "
         "JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey) "
@@ -116,7 +120,7 @@ def run_query(sql: str) -> dict:
 def product(product_id: int) -> dict:
     rows = fetch("SELECT id, name, price, stock FROM products WHERE id = %s", (product_id,))["rows"]
     if not rows:
-        raise ValueError(f"unknown product: {product_id}")
+        raise ToolError(f"unknown product: {product_id}")
     return dict(zip(["id", "name", "price", "stock"], rows[0], strict=True))
 
 
@@ -125,7 +129,7 @@ def product(product_id: int) -> dict:
 def propose_price_update(product_id: int, new_price: float) -> dict:
     """Propose a new price for a product. Nothing changes until a human approves the preview."""
     if new_price <= 0:
-        raise ValueError("new_price must be positive")
+        raise ToolError("new_price must be positive")
     p = product(product_id)
     return {
         "product_id": p["id"],
@@ -140,7 +144,7 @@ def propose_price_update(product_id: int, new_price: float) -> dict:
 def propose_restock(product_id: int, quantity: int) -> dict:
     """Propose adding stock to a product. Nothing changes until a human approves the preview."""
     if quantity <= 0:
-        raise ValueError("quantity must be positive")
+        raise ToolError("quantity must be positive")
     p = product(product_id)
     return {
         "product_id": p["id"],

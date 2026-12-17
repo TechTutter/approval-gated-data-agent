@@ -3,6 +3,7 @@ import sys
 import psycopg
 import pytest
 from mcp import Client, StdioServerParameters
+from mcp.server.mcpserver.exceptions import ToolError
 
 from mcp_server.server import (
     ROW_CAP,
@@ -28,7 +29,7 @@ from tests.conftest import role_url
     ],
 )
 def test_guard_rejects_non_select(sql):
-    with pytest.raises(ValueError):
+    with pytest.raises(ToolError):
         guard_sql(sql)
 
 
@@ -78,7 +79,7 @@ def test_schema_tools(seeded):
     }
     fks = describe_table("order_items")["foreign_keys"]
     assert {"column": "product_id", "references": "products.id"} in fks
-    with pytest.raises(ValueError):
+    with pytest.raises(ToolError):
         describe_table("pg_authid")
 
 
@@ -88,7 +89,9 @@ async def test_stdio_roundtrip(seeded):
         names = {t.name for t in (await client.list_tools()).tools}
         assert {"list_tables", "describe_table", "run_query"} <= names
         bad = await client.call_tool("run_query", {"sql": "DELETE FROM orders"})
-        assert bad.is_error
+        assert bad.is_error and "only SELECT" in bad.content[0].text
+        typo = await client.call_tool("run_query", {"sql": "SELECT nope FROM orders"})
+        assert typo.is_error and 'column "nope" does not exist' in typo.content[0].text
 
 
 def test_proposals_only_preview(seeded):
@@ -112,5 +115,5 @@ def test_proposals_only_preview(seeded):
     [(propose_price_update, (1, 0)), (propose_restock, (1, -5)), (propose_restock, (99999, 5))],
 )
 def test_proposals_validate(seeded, tool, args):
-    with pytest.raises(ValueError):
+    with pytest.raises(ToolError):
         tool(*args)
