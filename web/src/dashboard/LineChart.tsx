@@ -20,9 +20,9 @@ export function LineChart({ w }: { w: ChartWidget }) {
           <>
             <Axes labels={labels} xPos={(l) => x(l) ?? 0} y={y} innerWidth={innerWidth} />
             <g transform={`translate(${MARGIN.left},${MARGIN.top})`}>
-              <path className="path" d={path ?? ''} />
+              <path d={path ?? ''} fill="none" stroke="var(--primary)" strokeWidth={2} />
               {w.data.map((d, i) => (
-                <circle key={i} className="mark" cx={x(labels[i])} cy={y(num(d[w.y]))} r={3}>
+                <circle key={i} fill="var(--primary)" cx={x(labels[i])} cy={y(num(d[w.y]))} r={3}>
                   <title>{`${labels[i]}: ${num(d[w.y]).toLocaleString()}`}</title>
                 </circle>
               ))}

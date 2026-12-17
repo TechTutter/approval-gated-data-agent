@@ -1,26 +1,36 @@
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import type { TableWidget } from '../types'
 
 export function DataTable({ w }: { w: TableWidget }) {
   return (
-    <div className="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            {w.columns.map((c) => (
-              <th key={c}>{c}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {w.rows.map((row, i) => (
-            <tr key={i}>
-              {row.map((cell, j) => (
-                <td key={j}>{String(cell ?? '')}</td>
-              ))}
-            </tr>
+    <Table containerClassName="max-h-80" className="text-xs">
+      <TableHeader>
+        <TableRow>
+          {w.columns.map((c) => (
+            <TableHead key={c} className="h-8">
+              {c}
+            </TableHead>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {w.rows.map((row, i) => (
+          <TableRow key={i}>
+            {row.map((cell, j) => (
+              <TableCell key={j} className="py-1.5">
+                {String(cell ?? '')}
+              </TableCell>
+            ))}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   )
 }

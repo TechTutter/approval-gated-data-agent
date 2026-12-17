@@ -45,7 +45,10 @@ export function Session({ id, hidden }: { id: string; hidden: boolean }) {
   }
 
   return (
-    <main className="layout" hidden={hidden}>
+    <main
+      className="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:overflow-hidden"
+      hidden={hidden}
+    >
       <Chat
         messages={state.messages}
         running={state.running}
@@ -61,8 +64,10 @@ export function Session({ id, hidden }: { id: string; hidden: boolean }) {
           <ApprovalCard key={a.id} approval={a} onDecided={resume} />
         ))}
       </Chat>
-      <aside>
-        <h2>Run timeline</h2>
+      <aside className="min-h-0 overflow-auto lg:border-l lg:pl-4">
+        <h2 className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          Run timeline
+        </h2>
         <Timeline rows={state.timeline} />
       </aside>
     </main>

@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
+import { cn } from '@/lib/utils'
 import type { Msg } from './reducer'
 
 type Props = {
@@ -28,12 +32,20 @@ function Thought({ m }: { m: Msg }) {
   }, [m.text, open])
   const show = open ?? live
   return (
-    <div className="thought">
-      <button className="link" aria-expanded={show} onClick={() => setOpen(!show)}>
-        {show ? '▾' : '▸'} {live ? 'Thinking…' : `Thought for ${secs(m.thoughtMs ?? 0)}s`}
+    <div className="max-w-[85%] self-start text-xs text-muted-foreground">
+      <button
+        className="inline-flex items-center gap-1 hover:text-foreground"
+        aria-expanded={show}
+        onClick={() => setOpen(!show)}
+      >
+        {show ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
+        {live ? 'Thinking…' : `Thought for ${secs(m.thoughtMs ?? 0)}s`}
       </button>
       {show && (
-        <pre ref={box} className="thought-text">
+        <pre
+          ref={box}
+          className="mt-1 max-h-36 overflow-auto font-sans text-xs whitespace-pre-wrap italic"
+        >
           {m.text}
         </pre>
       )}
@@ -48,11 +60,11 @@ function Status({ label, since }: { label: string; since: number | null }) {
     return () => clearInterval(t)
   }, [])
   return (
-    <div className="status" role="status">
-      <span className="pulse" />
+    <div className="flex items-center gap-2 text-sm" role="status">
+      <span className="pulse-dot size-2 animate-[pulse-dot_1.2s_ease-in-out_infinite] rounded-full bg-primary" />
       {label}
       {since !== null && label !== 'Waiting for your approval' && (
-        <span className="muted"> {secs(now - since)}s</span>
+        <span className="text-muted-foreground"> {secs(now - since)}s</span>
       )}
     </div>
   )
@@ -74,9 +86,9 @@ export function Chat({ messages, running, status, turnStart, error, onSend, chil
     stick.current = true
   }
   return (
-    <section className="chat">
+    <section className="flex min-h-0 flex-col gap-2">
       <div
-        className="bubbles"
+        className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto"
         ref={bubbles}
         onScroll={(e) => {
           const el = e.currentTarget
@@ -84,12 +96,18 @@ export function Chat({ messages, running, status, turnStart, error, onSend, chil
         }}
       >
         {!messages.length && !running && (
-          <div className="empty">
-            <p className="muted">Ask about the data, or try:</p>
+          <div className="my-auto flex flex-col items-start gap-2 rounded-lg border border-dashed p-4">
+            <p className="text-sm text-muted-foreground">Ask about the data, or try:</p>
             {EXAMPLES.map((q) => (
-              <button key={q} className="example" onClick={() => onSend(q)}>
+              <Button
+                key={q}
+                variant="outline"
+                size="sm"
+                className="h-auto whitespace-normal py-1.5 text-left font-normal"
+                onClick={() => onSend(q)}
+              >
                 {q}
-              </button>
+              </Button>
             ))}
           </div>
         )}
@@ -97,22 +115,36 @@ export function Chat({ messages, running, status, turnStart, error, onSend, chil
           m.role === 'thinking' ? (
             <Thought key={i} m={m} />
           ) : (
-            <div key={i} className={`bubble ${m.role}`}>
+            <div
+              key={i}
+              className={cn(
+                'max-w-[85%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap',
+                m.role === 'user'
+                  ? 'self-end bg-primary/15 text-foreground'
+                  : 'self-start bg-muted text-foreground',
+              )}
+            >
               {m.text}
             </div>
           ),
         )}
         {children}
-        {error && <div className="bubble error">{error}</div>}
+        {error && (
+          <div className="self-start rounded-lg border border-destructive px-3 py-2 text-sm text-destructive">
+            {error}
+          </div>
+        )}
       </div>
       {status && <Status label={status} since={running ? turnStart : null} />}
       <form
+        className="flex items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault()
           submit()
         }}
       >
-        <textarea
+        <Textarea
+          className="max-h-32 min-h-9 flex-1 resize-none py-2"
           value={text}
           rows={1}
           onChange={(e) => setText(e.target.value)}
@@ -125,7 +157,7 @@ export function Chat({ messages, running, status, turnStart, error, onSend, chil
           placeholder="Ask about the data (Enter to send, Shift+Enter for newline)"
           aria-label="message"
         />
-        <button disabled={running || !text.trim()}>Send</button>
+        <Button disabled={running || !text.trim()}>Send</Button>
       </form>
     </section>
   )

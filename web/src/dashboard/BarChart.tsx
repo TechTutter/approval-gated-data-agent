@@ -24,7 +24,7 @@ export function BarChart({ w }: { w: ChartWidget }) {
               {w.data.map((d, i) => (
                 <rect
                   key={i}
-                  className="mark"
+                  fill="var(--primary)"
                   x={x(labels[i])}
                   y={y(num(d[w.y]))}
                   width={x.bandwidth()}

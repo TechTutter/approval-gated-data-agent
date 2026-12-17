@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
 import { decide } from './api'
 import type { Approval } from './types'
 
@@ -30,30 +33,36 @@ export function ApprovalCard({ approval, onDecided }: Props) {
   }
 
   return (
-    <section className="approval">
-      <h3>Approval required: {approval.tool}</h3>
-      <div className="diff">
-        {preview.product} ({preview.field}): <span className="old">{String(preview.old)}</span>
-        {' → '}
-        <span className="new">{String(preview.new)}</span>
-      </div>
-      <div className="actions">
-        <input
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          placeholder="Reason (optional)"
-          aria-label="reason"
-          disabled={done}
-        />{' '}
-        <button disabled={done} onClick={() => submit('approve')}>
-          Approve
-        </button>{' '}
-        <button className="reject" disabled={done} onClick={() => submit('reject')}>
-          Reject
-        </button>
-        {outcome && <span className="muted"> {outcome}</span>}
-      </div>
-      {error && <p className="badge error">{error}</p>}
-    </section>
+    <Card className="gap-3 border-warning/60 py-4">
+      <CardHeader className="px-4">
+        <CardTitle className="text-sm">Approval required: {approval.tool}</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3 px-4">
+        <div className="rounded-md bg-muted px-3 py-2 text-sm">
+          {preview.product} ({preview.field}):{' '}
+          <span className="text-destructive line-through">{String(preview.old)}</span>
+          {' → '}
+          <span className="font-semibold text-success">{String(preview.new)}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Reason (optional)"
+            aria-label="reason"
+            disabled={done}
+            className="h-8 min-w-40 flex-1"
+          />
+          <Button size="sm" disabled={done} onClick={() => submit('approve')}>
+            Approve
+          </Button>
+          <Button size="sm" variant="destructive" disabled={done} onClick={() => submit('reject')}>
+            Reject
+          </Button>
+          {outcome && <span className="text-sm text-muted-foreground">{outcome}</span>}
+        </div>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+      </CardContent>
+    </Card>
   )
 }
