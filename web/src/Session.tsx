@@ -58,14 +58,28 @@ export function Session({ id, hidden }: { id: string; hidden: boolean }) {
         chunkTimes={state.chunkTimes}
         error={state.error}
         onSend={send}
-      >
-        {state.dashboards.map((spec, i) => (
-          <Dashboard key={i} spec={spec} />
-        ))}
-        {state.approvals.map((a) => (
-          <ApprovalCard key={a.id} approval={a} onDecided={resume} />
-        ))}
-      </Chat>
+        slot={(n) => (
+          <>
+            {state.dashboards
+              .filter((d) => d.at === n)
+              .map((d, i) => (
+                <Dashboard key={i} spec={d.spec} />
+              ))}
+            {state.approvals
+              .filter((a) => a.at === n)
+              .map(({ approval }) => (
+                <ApprovalCard
+                  key={approval.id}
+                  approval={approval}
+                  onDecided={(outcome) => {
+                    dispatch({ type: 'decided', tool: approval.tool, outcome })
+                    resume()
+                  }}
+                />
+              ))}
+          </>
+        )}
+      />
       <aside className="min-h-0 overflow-auto lg:border-l lg:pl-4">
         <h2 className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
           Run timeline

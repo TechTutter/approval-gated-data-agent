@@ -37,9 +37,21 @@ describe('reducer', () => {
     expect(s.timeline[1].result).toBeUndefined()
   })
 
-  it('collects dashboards', () => {
+  it('places dashboards after the messages that came before them', () => {
     const spec = { title: 'T', widgets: [], sources: [] }
-    expect(run([{ type: 'dashboard', spec }]).dashboards).toEqual([spec])
+    const s = run([
+      { type: 'send', text: 'q' },
+      { type: 'dashboard', spec },
+    ])
+    expect(s.dashboards).toEqual([{ spec, at: 1 }])
+  })
+
+  it('closes the proposal row in the timeline when the human decides', () => {
+    const s = run([
+      { type: 'tool_call', id: 't1', tool: 'propose_price_update', args: {} },
+      { type: 'decided', tool: 'propose_price_update', outcome: 'rejected' },
+    ])
+    expect(s.timeline[0].result).toBe('rejected')
   })
 
   it('keeps the approval and stops running when approval_required arrives', () => {
@@ -48,7 +60,7 @@ describe('reducer', () => {
       { type: 'send', text: 'q' },
       { type: 'approval_required', approval },
     ])
-    expect(s.approvals).toEqual([approval])
+    expect(s.approvals).toEqual([{ approval, at: 1 }])
     expect(s.running).toBe(false)
   })
 

@@ -22,8 +22,9 @@ export type State = {
   // true while the last message is an assistant bubble still receiving tokens
   tailOpen: boolean
   timeline: ToolRow[]
-  dashboards: DashboardSpec[]
-  approvals: Approval[]
+  // `at`: how many messages came before it, so the chat shows it in conversation order
+  dashboards: { spec: DashboardSpec; at: number }[]
+  approvals: { approval: Approval; at: number }[]
   running: boolean
   turnStart: number | null
   lastEvent: ServerEvent | null
@@ -38,6 +39,7 @@ export type Action =
   | { type: 'history'; messages: Msg[] }
   | { type: 'send'; text: string }
   | { type: 'resume' }
+  | { type: 'decided'; tool: string; outcome: string }
 
 export const initialState: State = {
   messages: [],
@@ -96,7 +98,8 @@ export function statusLabel(s: State): string | null {
 }
 
 export function reducer(s: State, a: Action): State {
-  if (a.type !== 'history' && a.type !== 'send' && a.type !== 'resume') s = { ...s, lastEvent: a }
+  if (a.type !== 'history' && a.type !== 'send' && a.type !== 'resume' && a.type !== 'decided')
+    s = { ...s, lastEvent: a }
   switch (a.type) {
     case 'history':
       return { ...s, messages: a.messages, tailOpen: false }
@@ -159,14 +162,21 @@ export function reducer(s: State, a: Action): State {
         ),
       }
     case 'dashboard':
-      return { ...s, dashboards: [...s.dashboards, a.spec] }
+      return { ...s, dashboards: [...s.dashboards, { spec: a.spec, at: s.messages.length }] }
     case 'approval_required':
       return {
         ...endThought(s),
-        approvals: [...s.approvals, a.approval],
+        approvals: [...s.approvals, { approval: a.approval, at: s.messages.length }],
         tailOpen: false,
         running: false,
       }
+    case 'decided': {
+      // A proposal gets no tool_result event: its result is the human decision.
+      const i = s.timeline.findLastIndex((r) => r.tool === a.tool && r.result === undefined)
+      if (i < 0) return s
+      const timeline = s.timeline.map((r, j) => (j === i ? { ...r, result: a.outcome } : r))
+      return { ...s, timeline }
+    }
     case 'error':
       return { ...endThought(s), error: a.message }
     case 'done': {

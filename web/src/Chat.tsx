@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -14,7 +14,8 @@ type Props = {
   chunkTimes: number[]
   error: string | null
   onSend: (t: string) => void
-  children?: ReactNode
+  // What goes after the first n messages (dashboards, approval cards)
+  slot?: (n: number) => ReactNode
 }
 
 const EXAMPLES = [
@@ -103,7 +104,7 @@ export function Chat({
   chunkTimes,
   error,
   onSend,
-  children,
+  slot = () => null,
 }: Props) {
   const [text, setText] = useState('')
   const bubbles = useRef<HTMLDivElement>(null)
@@ -145,30 +146,32 @@ export function Chat({
             ))}
           </div>
         )}
-        {messages.map((m, i) =>
-          m.role === 'thinking' ? (
-            <Thought key={i} m={m} />
-          ) : (
-            <div
-              key={i}
-              className={cn(
-                'max-w-[85%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap',
-                m.role === 'user'
-                  ? 'self-end bg-primary/15 text-foreground'
-                  : 'self-start bg-muted text-foreground',
-              )}
-            >
-              {m.text}
-              {m.usage && (
-                <div className="mt-1 text-xs text-muted-foreground">
-                  in {m.usage.input_tokens.toLocaleString()} · out{' '}
-                  {m.usage.output_tokens.toLocaleString()} tokens · {duration(m.usage.ms)}
-                </div>
-              )}
-            </div>
-          ),
-        )}
-        {children}
+        {slot(0)}
+        {messages.map((m, i) => (
+          <Fragment key={i}>
+            {m.role === 'thinking' ? (
+              <Thought m={m} />
+            ) : (
+              <div
+                className={cn(
+                  'max-w-[85%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap',
+                  m.role === 'user'
+                    ? 'self-end bg-primary/15 text-foreground'
+                    : 'self-start bg-muted text-foreground',
+                )}
+              >
+                {m.text}
+                {m.usage && (
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    in {m.usage.input_tokens.toLocaleString()} · out{' '}
+                    {m.usage.output_tokens.toLocaleString()} tokens · {duration(m.usage.ms)}
+                  </div>
+                )}
+              </div>
+            )}
+            {slot(i + 1)}
+          </Fragment>
+        ))}
         {error && (
           <div className="self-start rounded-lg border border-destructive px-3 py-2 text-sm text-destructive">
             {error}

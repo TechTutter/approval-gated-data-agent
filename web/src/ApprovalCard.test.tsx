@@ -36,7 +36,7 @@ describe('ApprovalCard', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled())
     expect(screen.getByRole('button', { name: 'Reject' })).toBeDisabled()
     expect(decide).toHaveBeenCalledWith('a1', 'approve', 'ok by me')
-    expect(onDecided).toHaveBeenCalled()
+    expect(onDecided).toHaveBeenCalledWith('approved')
   })
 
   it('shows "already decided" on 409 and does not resume', async () => {

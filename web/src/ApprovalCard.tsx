@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -7,7 +7,7 @@ import type { Approval } from './types'
 
 type Outcome = 'approved' | 'rejected' | 'expired' | 'already decided'
 
-type Props = { approval: Approval; onDecided: () => void }
+type Props = { approval: Approval; onDecided: (outcome: Outcome) => void }
 
 export function ApprovalCard({ approval, onDecided }: Props) {
   const [reason, setReason] = useState('')
@@ -17,6 +17,11 @@ export function ApprovalCard({ approval, onDecided }: Props) {
   const [error, setError] = useState<string | null>(null)
   const { preview } = approval
   const done = outcome !== null
+  const card = useRef<HTMLDivElement>(null)
+  // A new card can land below the fold (charts above it grow after layout): bring it into view.
+  useEffect(() => {
+    if (approval.status === 'pending') card.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [approval.status])
 
   const submit = async (decision: 'approve' | 'reject') => {
     setError(null)
@@ -25,15 +30,16 @@ export function ApprovalCard({ approval, onDecided }: Props) {
         setOutcome('already decided')
         return
       }
-      setOutcome(decision === 'approve' ? 'approved' : 'rejected')
-      onDecided()
+      const o = decision === 'approve' ? 'approved' : 'rejected'
+      setOutcome(o)
+      onDecided(o)
     } catch (e) {
       setError((e as Error).message)
     }
   }
 
   return (
-    <Card className="gap-3 border-warning/60 py-4">
+    <Card ref={card} className="gap-3 border-warning/60 py-4">
       <CardHeader className="px-4">
         <CardTitle className="text-sm">Approval required: {approval.tool}</CardTitle>
       </CardHeader>
