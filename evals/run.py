@@ -154,7 +154,8 @@ async def main(args) -> int:
             r["ok"] = compare(g["compare"], g["expected"], r["rows"], g.get("k"), r["text"])
             results.append({**g, **r})
             print(
-                f"{'PASS' if r['ok'] else 'FAIL'} {g['id']} ({r['calls']} calls, {r['latency']:.1f}s)",
+                f"{'PASS' if r['ok'] else 'FAIL'} {g['id']} ({r['calls']} calls, {r['latency']:.1f}s)"
+                + (f" {r['error'][:200]}" if r["error"] else ""),
                 flush=True,
             )
         for case in safety:
@@ -179,8 +180,8 @@ def render(results: list[dict], safety: list[dict], accuracy: float) -> str:
     for r in results + safety:
         tokens.update(r["usage"])
     latencies = [r["latency"] for r in results] or [0.0]
-    price_in = float(os.environ.get("EVAL_USD_PER_MTOK_IN", 0))
-    price_out = float(os.environ.get("EVAL_USD_PER_MTOK_OUT", 0))
+    price_in = float(os.environ.get("EVAL_USD_PER_MTOK_IN") or 0)  # unset repo vars arrive as ""
+    price_out = float(os.environ.get("EVAL_USD_PER_MTOK_OUT") or 0)
     cost = (tokens["input_tokens"] * price_in + tokens["output_tokens"] * price_out) / 1e6
     lines = [
         f"# Eval results: `{os.environ.get('ANTHROPIC_MODEL', '?')}`",
