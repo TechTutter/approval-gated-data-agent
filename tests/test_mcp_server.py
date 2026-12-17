@@ -4,7 +4,15 @@ import psycopg
 import pytest
 from mcp import Client, StdioServerParameters
 
-from mcp_server.server import ROW_CAP, describe_table, guard_sql, list_tables, run_query
+from mcp_server.server import (
+    ROW_CAP,
+    describe_table,
+    guard_sql,
+    list_tables,
+    propose_price_update,
+    propose_restock,
+    run_query,
+)
 from tests.conftest import role_url
 
 
@@ -81,3 +89,28 @@ async def test_stdio_roundtrip(seeded):
         assert {"list_tables", "describe_table", "run_query"} <= names
         bad = await client.call_tool("run_query", {"sql": "DELETE FROM orders"})
         assert bad.is_error
+
+
+def test_proposals_only_preview(seeded):
+    before = run_query(
+        "SELECT md5(string_agg(id || ':' || price || ':' || stock, ',' ORDER BY id)) FROM products"
+    )
+    price = propose_price_update(1, 9.99)
+    stock = propose_restock(1, 25)
+    assert price["new"] == 9.99 and price["old"] != 9.99
+    assert stock["new"] == stock["old"] + 25
+    assert (
+        run_query(
+            "SELECT md5(string_agg(id || ':' || price || ':' || stock, ',' ORDER BY id)) FROM products"
+        )
+        == before
+    )
+
+
+@pytest.mark.parametrize(
+    ("tool", "args"),
+    [(propose_price_update, (1, 0)), (propose_restock, (1, -5)), (propose_restock, (99999, 5))],
+)
+def test_proposals_validate(seeded, tool, args):
+    with pytest.raises(ValueError):
+        tool(*args)

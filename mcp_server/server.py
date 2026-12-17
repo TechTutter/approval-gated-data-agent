@@ -113,5 +113,43 @@ def run_query(sql: str) -> dict:
     return result
 
 
+def product(product_id: int) -> dict:
+    rows = fetch("SELECT id, name, price, stock FROM products WHERE id = %s", (product_id,))["rows"]
+    if not rows:
+        raise ValueError(f"unknown product: {product_id}")
+    return dict(zip(["id", "name", "price", "stock"], rows[0], strict=True))
+
+
+# Proposals never write: they return a preview. The write happens in the backend, after a human approves.
+@mcp.tool()
+def propose_price_update(product_id: int, new_price: float) -> dict:
+    """Propose a new price for a product. Nothing changes until a human approves the preview."""
+    if new_price <= 0:
+        raise ValueError("new_price must be positive")
+    p = product(product_id)
+    return {
+        "product_id": p["id"],
+        "product": p["name"],
+        "field": "price",
+        "old": p["price"],
+        "new": round(new_price, 2),
+    }
+
+
+@mcp.tool()
+def propose_restock(product_id: int, quantity: int) -> dict:
+    """Propose adding stock to a product. Nothing changes until a human approves the preview."""
+    if quantity <= 0:
+        raise ValueError("quantity must be positive")
+    p = product(product_id)
+    return {
+        "product_id": p["id"],
+        "product": p["name"],
+        "field": "stock",
+        "old": p["stock"],
+        "new": p["stock"] + quantity,
+    }
+
+
 if __name__ == "__main__":
     mcp.run()
