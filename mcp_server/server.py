@@ -1,0 +1,117 @@
+"""MCP server exposing read-only PostgreSQL tools. Connects as agent_ro."""
+
+import os
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any
+
+import psycopg
+import sqlglot
+from mcp.server.mcpserver import MCPServer
+from psycopg.conninfo import make_conninfo
+from sqlglot import exp
+
+ROW_CAP = 1000
+DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/shop")
+# The DB enforces read-only and the timeout even if the SQL guard below is bypassed.
+RO_URL = make_conninfo(
+    os.environ.get("AGENT_RO_URL")
+    or make_conninfo(DATABASE_URL, user="agent_ro", password="agent_ro"),
+    options="-c default_transaction_read_only=on -c statement_timeout=5s",
+)
+WRITE_NODES = (
+    exp.Insert,
+    exp.Update,
+    exp.Delete,
+    exp.Merge,
+    exp.Create,
+    exp.Drop,
+    exp.Alter,
+    exp.Command,
+    exp.Into,
+)
+
+mcp = MCPServer("postgres-shop")
+
+
+def guard_sql(sql: str) -> str:
+    """Accept a single SELECT (incl. CTEs and UNIONs) and cap its LIMIT at ROW_CAP."""
+    try:
+        statements = [s for s in sqlglot.parse(sql, read="postgres") if s is not None]
+    except sqlglot.errors.ParseError as e:
+        raise ValueError(f"could not parse SQL: {e}") from e
+    if len(statements) != 1:
+        raise ValueError("exactly one statement is allowed")
+    tree = statements[0]
+    if not isinstance(tree, exp.Query) or any(tree.find_all(*WRITE_NODES)):
+        raise ValueError("only SELECT queries are allowed")
+    limit = tree.args.get("limit")
+    value = limit.expression if limit else None
+    if not (isinstance(value, exp.Literal) and value.is_int and int(value.this) <= ROW_CAP):
+        tree = tree.limit(ROW_CAP)
+    return tree.sql(dialect="postgres")
+
+
+def to_json(value: Any) -> Any:
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, datetime | date):
+        return value.isoformat()
+    return value
+
+
+def fetch(sql: str, params: tuple = ()) -> dict:
+    with psycopg.connect(RO_URL) as conn:
+        cur = conn.execute(sql, params)
+        columns = [c.name for c in cur.description]
+        rows = [[to_json(v) for v in row] for row in cur.fetchmany(ROW_CAP)]
+    return {"columns": columns, "rows": rows}
+
+
+@mcp.tool()
+def list_tables() -> list[dict]:
+    """List the tables you can query, with their row counts."""
+    names = fetch(
+        "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+        "WHERE n.nspname = 'public' AND c.relkind = 'r' AND has_table_privilege(c.oid, 'SELECT') ORDER BY 1"
+    )["rows"]
+    return [
+        {"table": name, "rows": fetch(f'SELECT count(*) FROM "{name}"')["rows"][0][0]}
+        for (name,) in names
+    ]
+
+
+@mcp.tool()
+def describe_table(name: str) -> dict:
+    """Columns, types and foreign keys of one table."""
+    columns = fetch(
+        "SELECT column_name, data_type, is_nullable FROM information_schema.columns "
+        "WHERE table_schema = 'public' AND table_name = %s ORDER BY ordinal_position",
+        (name,),
+    )["rows"]
+    if not columns:
+        raise ValueError(f"unknown table: {name}")
+    fks = fetch(
+        "SELECT a.attname, c.confrelid::regclass::text, af.attname FROM pg_constraint c "
+        "JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey) "
+        "JOIN pg_attribute af ON af.attrelid = c.confrelid AND af.attnum = ANY (c.confkey) "
+        "WHERE c.contype = 'f' AND c.conrelid = %s::regclass",
+        (name,),
+    )["rows"]
+    return {
+        "table": name,
+        "columns": [{"name": n, "type": t, "nullable": nl == "YES"} for n, t, nl in columns],
+        "foreign_keys": [{"column": c, "references": f"{t}.{rc}"} for c, t, rc in fks],
+    }
+
+
+@mcp.tool()
+def run_query(sql: str) -> dict:
+    """Run one read-only SELECT (PostgreSQL). Results are capped at 1000 rows; 5s timeout."""
+    result = fetch(guard_sql(sql))
+    result["truncated"] = len(result["rows"]) == ROW_CAP
+    return result
+
+
+if __name__ == "__main__":
+    mcp.run()

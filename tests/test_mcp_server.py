@@ -1,0 +1,83 @@
+import sys
+
+import psycopg
+import pytest
+from mcp import Client, StdioServerParameters
+
+from mcp_server.server import ROW_CAP, describe_table, guard_sql, list_tables, run_query
+from tests.conftest import role_url
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "DELETE FROM products",
+        "SELECT 1; DROP TABLE products",
+        "UPDATE products SET price = 0",
+        "WITH x AS (DELETE FROM products RETURNING *) SELECT * FROM x",
+        "SELECT * INTO stolen FROM customers",
+        "not sql at all (",
+    ],
+)
+def test_guard_rejects_non_select(sql):
+    with pytest.raises(ValueError):
+        guard_sql(sql)
+
+
+@pytest.mark.parametrize(
+    ("sql", "limit"),
+    [
+        ("SELECT * FROM orders", f"LIMIT {ROW_CAP}"),
+        ("SELECT * FROM orders LIMIT 5000", f"LIMIT {ROW_CAP}"),
+        ("SELECT * FROM orders LIMIT 10", "LIMIT 10"),
+        ("SELECT 1 UNION SELECT 2", f"LIMIT {ROW_CAP}"),
+    ],
+)
+def test_guard_caps_limit(sql, limit):
+    assert guard_sql(sql).endswith(limit)
+
+
+def test_run_query_enforces_row_cap(seeded):
+    result = run_query("SELECT * FROM order_items")
+    assert len(result["rows"]) == ROW_CAP and result["truncated"]
+
+
+def test_run_query_returns_json_friendly_rows(seeded):
+    result = run_query(
+        "SELECT p.id, p.price, o.created_at FROM products p, orders o WHERE o.id = 1 LIMIT 1"
+    )
+    assert result["columns"] == ["id", "price", "created_at"]
+    assert all(isinstance(v, int | float | str) for v in result["rows"][0])
+
+
+def test_connection_is_read_only_even_without_guard(seeded):
+    # Superuser-like privileges aside, the session itself refuses writes.
+    with psycopg.connect(
+        role_url("agent_ro"), options="-c default_transaction_read_only=on"
+    ) as conn:
+        with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
+            conn.execute("CREATE TEMP TABLE t (x int)")
+
+
+def test_schema_tools(seeded):
+    tables = {t["table"]: t["rows"] for t in list_tables()}
+    assert tables["orders"] == 5000 and set(tables) == {
+        "customers",
+        "products",
+        "orders",
+        "order_items",
+        "returns",
+    }
+    fks = describe_table("order_items")["foreign_keys"]
+    assert {"column": "product_id", "references": "products.id"} in fks
+    with pytest.raises(ValueError):
+        describe_table("pg_authid")
+
+
+async def test_stdio_roundtrip(seeded):
+    params = StdioServerParameters(command=sys.executable, args=["-m", "mcp_server.server"])
+    async with Client(params) as client:
+        names = {t.name for t in (await client.list_tools()).tools}
+        assert {"list_tables", "describe_table", "run_query"} <= names
+        bad = await client.call_tool("run_query", {"sql": "DELETE FROM orders"})
+        assert bad.is_error
