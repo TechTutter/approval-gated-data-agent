@@ -93,6 +93,9 @@ async def execute(
     return *await call_tool(mcp, name, args), None
 
 
+NUDGE = "You ended without an answer or a tool call. Do what you planned now."
+
+
 async def run(
     messages: list[dict],
     mcp: Client,
@@ -104,13 +107,15 @@ async def run(
     tools = [*await tool_specs(mcp), dashboard.TOOL]
     system = SYSTEM + await schema(mcp)
     calls, usage = 0, {"input_tokens": 0, "output_tokens": 0}
+    nudge: list[dict] = []  # sent once, never persisted
+    nudged = False
     while True:
         async with llm.messages.stream(
             model=os.environ["ANTHROPIC_MODEL"],
             max_tokens=4096,
             system=system,
             tools=tools,  # type: ignore[arg-type]  # plain dicts, same shape as the SDK TypedDicts
-            messages=messages,  # type: ignore[arg-type]  # history comes back from JSONB as dicts
+            messages=messages + nudge,  # type: ignore[arg-type]  # history comes back from JSONB as dicts
         ) as stream:
             # Idle watchdog on content only: Ollama keeps sending pings for a model that died,
             # so the HTTP read timeout alone never fires.
@@ -131,7 +136,14 @@ async def run(
             "role": "assistant",
             "content": [b.model_dump(exclude_none=True) for b in msg.content],
         }
+        nudge = []
         if msg.stop_reason != "tool_use":
+            # Small local models sometimes end a turn after planning in thinking, with no
+            # answer and no tool call. Ask them once to act on the plan.
+            if not nudged and not any(b.type == "text" and b.text.strip() for b in msg.content):
+                nudged = True
+                nudge = [assistant, {"role": "user", "content": NUDGE}]
+                continue
             messages.append(assistant)
             yield {"type": "done", "usage": usage}
             return

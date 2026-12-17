@@ -79,6 +79,22 @@ async def test_loop_runs_tools_until_end_turn(seeded, monkeypatch):
     assert events[-1]["usage"] == {"input_tokens": 20, "output_tokens": 2}
 
 
+async def test_thinking_only_turn_is_nudged_once(seeded, monkeypatch):
+    def thinking_turn():
+        return NS(
+            content=[Block(type="thinking", thinking="I will call run_query")],
+            stop_reason="end_turn",
+            usage=NS(input_tokens=10, output_tokens=1),
+        )
+
+    events, messages = await collect([thinking_turn(), text_turn("391")], monkeypatch)
+    assert [e["text"] for e in events if e["type"] == "token"] == ["391"]
+    assert [m["role"] for m in messages] == ["user", "assistant"]  # the nudge is not persisted
+
+    _, messages = await collect([thinking_turn(), thinking_turn()], monkeypatch)
+    assert len(messages) == 2  # only once: the second empty turn ends the run
+
+
 async def test_tool_errors_go_back_to_the_model(seeded, monkeypatch):
     events, _ = await collect(
         [tool_turn(("run_query", {"sql": "DELETE FROM orders"})), text_turn("no")], monkeypatch
