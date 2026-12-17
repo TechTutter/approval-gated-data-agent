@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from typing import Literal
 from uuid import UUID
 
+import anyio
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from mcp import Client
@@ -72,7 +73,10 @@ async def stream(session_id: UUID, request: Request) -> AsyncIterator[ServerSent
         yield ServerSentEvent(event="done", data={"type": "done"})
     finally:
         if not proposal:
-            await store.save(session_id, messages, "idle")
+            # The client closes the stream on `done`, which cancels this generator: shield the
+            # save or the history is lost and the session stays 'running'.
+            with anyio.CancelScope(shield=True):
+                await store.save(session_id, messages, "idle")
     if proposal:
         approval = await store.pause(session_id, messages, proposal)
         yield ServerSentEvent(

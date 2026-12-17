@@ -35,6 +35,30 @@ async def test_message_streams_events_in_order_and_persists(api):
     assert [e for e, _ in parse_sse((await api.get(f"/sessions/{sid}/stream")).text)] == ["done"]
 
 
+async def test_history_saved_when_client_disconnects_on_done(api):
+    from types import SimpleNamespace
+    from uuid import UUID
+
+    import anyio
+
+    from backend.api import stream
+
+    app.state.llm = FakeLLM([text_turn("hi there")])
+    sid = (await api.post("/sessions")).json()["id"]
+    await api.post(f"/sessions/{sid}/messages", json={"content": "hi"})
+    gen = stream(UUID(sid), SimpleNamespace(app=app))  # type: ignore[arg-type]
+    with anyio.CancelScope() as scope:  # like Starlette when the browser closes the stream
+        try:
+            async for event in gen:
+                if event.event == "done":
+                    scope.cancel()
+                    await anyio.sleep(1)
+        finally:
+            await gen.aclose()
+    session = (await api.get(f"/sessions/{sid}")).json()
+    assert session["status"] == "idle" and len(session["messages"]) == 2
+
+
 async def test_model_failure_becomes_error_event(api):
     app.state.llm = FakeLLM([])  # StopIteration on first call
     sid = (await api.post("/sessions")).json()["id"]
