@@ -49,6 +49,19 @@ export type Approval = {
   reason: string | null
 }
 
+export type AuditRow = {
+  id: number
+  session_id: string
+  ts: string
+  actor: string
+  tool: string
+  args: unknown
+  result_summary: string
+  status: 'ok' | 'error' | 'pending' | 'approved' | 'rejected'
+  duration_ms: number
+  approval_id: string | null
+}
+
 export type ServerEvent =
   | { type: 'token'; text: string }
   | { type: 'tool_call'; id: string; tool: string; args: unknown }

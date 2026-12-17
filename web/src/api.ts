@@ -1,4 +1,4 @@
-import type { ServerEvent, Session } from './types'
+import type { AuditRow, ServerEvent, Session } from './types'
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
@@ -9,6 +9,9 @@ export const createSession = () =>
   fetch('/api/sessions', { method: 'POST' }).then((r) => json<{ id: string }>(r))
 
 export const getSession = (id: string) => fetch(`/api/sessions/${id}`).then((r) => json<Session>(r))
+
+export const getAudit = (id: string) =>
+  fetch(`/api/sessions/${id}/audit`).then((r) => json<AuditRow[]>(r))
 
 export const postMessage = (id: string, content: string) =>
   fetch(`/api/sessions/${id}/messages`, {

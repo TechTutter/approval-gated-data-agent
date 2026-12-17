@@ -20,3 +20,17 @@ CREATE TABLE IF NOT EXISTS approvals (
     decided_at  timestamptz,
     reason      text
 );
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id             bigserial PRIMARY KEY,
+    session_id     uuid REFERENCES sessions (id),
+    ts             timestamptz NOT NULL DEFAULT now(),
+    actor          text NOT NULL,
+    tool           text NOT NULL,
+    args           jsonb NOT NULL,
+    result_summary text NOT NULL,
+    status         text NOT NULL CHECK (status IN ('ok', 'error', 'approved', 'rejected', 'expired')),
+    duration_ms    integer NOT NULL,
+    approval_id    uuid REFERENCES approvals (id)
+);
+CREATE INDEX IF NOT EXISTS audit_log_session ON audit_log (session_id, ts);

@@ -3,15 +3,15 @@
 import json
 import os
 import sys
-import time
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 from anthropic import AsyncAnthropic
 from mcp import Client, StdioServerParameters
 
-from backend import dashboard
+from backend import audit, dashboard
 
 MAX_TOOL_CALLS = 12
 ROOT = Path(__file__).resolve().parent.parent
@@ -55,10 +55,24 @@ async def call_tool(mcp: Client, name: str, args: dict) -> tuple[str, bool]:
     return text, bool(result.is_error)
 
 
+async def execute(
+    mcp: Client, name: str, args: dict, refused: str | None
+) -> tuple[str, bool, dict | None]:
+    """The only place a tool runs. Returns (result text, is_error, dashboard spec)."""
+    if refused:
+        return refused, True, None
+    if name == dashboard.TOOL["name"]:
+        return dashboard.render(args)
+    return *await call_tool(mcp, name, args), None
+
+
 async def run(
-    messages: list[dict], mcp: Client, llm: AsyncAnthropic | None = None
+    messages: list[dict],
+    mcp: Client,
+    llm: AsyncAnthropic | None = None,
+    session_id: UUID | None = None,
 ) -> AsyncIterator[Event]:
-    """Run the agent until it ends its turn. Appends to `messages` in place."""
+    """Run the agent until it ends its turn or pauses for approval. Appends to `messages` in place."""
     llm = llm or AsyncAnthropic()
     tools = [*await tool_specs(mcp), dashboard.TOOL]
     calls = 0
@@ -86,32 +100,32 @@ async def run(
         for block in (b for b in msg.content if b.type == "tool_use"):
             yield {"type": "tool_call", "id": block.id, "tool": block.name, "args": block.input}
             calls += 1
-            started = time.monotonic()
-            if paused:
-                text, is_error = (
-                    "Not executed: an earlier proposal is waiting for a human decision.",
-                    True,
-                )
-            elif calls > MAX_TOOL_CALLS:
-                text, is_error = "Tool call budget exhausted. Answer with what you have.", True
-            elif block.name == dashboard.TOOL["name"]:
-                text, is_error, spec = dashboard.render(block.input)
-                if spec:
-                    yield {"type": "dashboard", "spec": spec}
-            else:
-                text, is_error = await call_tool(mcp, block.name, block.input)
-                if block.name.startswith("propose_") and not is_error:
-                    # Pause: this tool_use gets its result only when a human decides.
-                    paused = True
-                    yield {
-                        "type": "approval_required",
-                        "tool_use_id": block.id,
-                        "tool": block.name,
-                        "args": block.input,
-                        "preview": json.loads(text),
-                    }
-                    continue
-            duration_ms = round((time.monotonic() - started) * 1000)
+            refused = (
+                "Not executed: an earlier proposal is waiting for a human decision."
+                if paused
+                else "Tool call budget exhausted. Answer with what you have."
+                if calls > MAX_TOOL_CALLS
+                else None
+            )
+            text, is_error, spec, duration_ms = await audit.audited(
+                session_id,
+                block.name,
+                block.input,
+                execute(mcp, block.name, block.input, refused),
+            )
+            if spec:
+                yield {"type": "dashboard", "spec": spec}
+            if block.name.startswith("propose_") and not is_error:
+                # Pause: this tool_use gets its result only when a human decides.
+                paused = True
+                yield {
+                    "type": "approval_required",
+                    "tool_use_id": block.id,
+                    "tool": block.name,
+                    "args": block.input,
+                    "preview": json.loads(text),
+                }
+                continue
             yield {
                 "type": "tool_result",
                 "id": block.id,

@@ -1,21 +1,14 @@
 """Session persistence. The whole message history lives in Postgres, never only in memory."""
 
 import contextlib
-import os
 from typing import Any
 from uuid import UUID
 
 import psycopg
-from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/shop")
-
-
-async def connect() -> psycopg.AsyncConnection:
-    return await psycopg.AsyncConnection.connect(
-        DATABASE_URL, autocommit=True, row_factory=dict_row
-    )
+from backend import audit
+from backend.db import connect
 
 
 async def create_session() -> UUID:
@@ -124,8 +117,19 @@ async def _lock(conn: psycopg.AsyncConnection, approval_id: UUID) -> tuple[dict,
 async def _close(
     conn, approval: dict, messages: list[dict], status: str, text: str, **decision
 ) -> dict:
-    """Record the decision and hand the paused tool_use its result."""
+    """Record and audit the decision, and hand the paused tool_use its result."""
     resolve(messages, approval["tool_use_id"], text, is_error=status != "approved")
+    await audit.record(
+        conn,
+        session_id=approval["session_id"],
+        actor=decision.get("actor", "system"),
+        tool=approval["tool"],
+        args=approval["args"],
+        summary=text,
+        status=status,
+        duration_ms=0,
+        approval_id=approval["id"],
+    )
     await conn.execute(
         "UPDATE sessions SET messages = %s, status = %s, updated_at = now() WHERE id = %s",
         (Jsonb(messages), "idle" if status == "expired" else "queued", approval["session_id"]),

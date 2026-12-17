@@ -10,7 +10,7 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from mcp import Client
 from pydantic import BaseModel
 
-from backend import store
+from backend import audit, store
 from backend.agent import mcp_server_params, run
 
 
@@ -61,7 +61,7 @@ async def stream(session_id: UUID, request: Request) -> AsyncIterator[ServerSent
         return
     proposal = None
     try:
-        async for event in run(messages, request.app.state.mcp, request.app.state.llm):
+        async for event in run(messages, request.app.state.mcp, request.app.state.llm, session_id):
             if event["type"] == "approval_required":
                 proposal = event  # announced only once it is persisted, below
             elif not (event["type"] == "done" and proposal):
@@ -79,6 +79,11 @@ async def stream(session_id: UUID, request: Request) -> AsyncIterator[ServerSent
             event="approval_required", data={"type": "approval_required", "approval": approval}
         )
         yield ServerSentEvent(event="done", data={"type": "done"})
+
+
+@app.get("/sessions/{session_id}/audit")
+async def get_audit(session_id: UUID) -> list[dict]:
+    return await audit.for_session(session_id)
 
 
 class DecisionIn(BaseModel):

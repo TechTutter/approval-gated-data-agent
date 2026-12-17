@@ -87,7 +87,7 @@ button:disabled {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: 1rem;
-  height: 100vh;
+  height: calc(100vh - 2.5rem);
   padding: 1rem;
 }
 @media (max-width: 800px) {
@@ -275,4 +275,28 @@ th {
 }
 button.reject {
   background: var(--err);
+}
+
+[hidden] {
+  display: none !important;
+}
+nav {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  height: 2.5rem;
+  padding: 0 1rem;
+  border-bottom: 1px solid var(--border);
+}
+nav a {
+  color: var(--muted);
+  text-decoration: none;
+}
+nav a.active {
+  color: var(--fg);
+  font-weight: 600;
+}
+.audit {
+  padding: 1rem;
+  overflow-x: auto;
 }

@@ -1,0 +1,63 @@
+import { useCallback, useEffect, useReducer, useRef } from 'react'
+import { getSession, openStream, postMessage } from './api'
+import { Dashboard } from './dashboard/Dashboard'
+import { ApprovalCard } from './ApprovalCard'
+import { Chat } from './Chat'
+import { initialState, reducer, toMsgs } from './reducer'
+import { Timeline } from './Timeline'
+
+export function Session({ id, hidden }: { id: string; hidden: boolean }) {
+  const [state, dispatch] = useReducer(reducer, initialState)
+  const closeStream = useRef<() => void>(() => {})
+
+  const resume = useCallback(() => {
+    dispatch({ type: 'resume' })
+    closeStream.current()
+    closeStream.current = openStream(id, dispatch, () => dispatch({ type: 'done' }))
+  }, [id])
+
+  useEffect(() => {
+    let cancelled = false
+    getSession(id)
+      .then((s) => {
+        if (cancelled) return
+        dispatch({ type: 'history', messages: toMsgs(s.messages) })
+        if (s.pending_approval)
+          dispatch({ type: 'approval_required', approval: s.pending_approval })
+        else if (s.status !== 'idle') resume()
+      })
+      .catch((e: Error) => dispatch({ type: 'error', message: e.message }))
+    return () => {
+      cancelled = true
+      closeStream.current()
+    }
+  }, [id, resume])
+
+  const send = async (text: string) => {
+    dispatch({ type: 'send', text })
+    try {
+      await postMessage(id, text)
+      resume()
+    } catch (e) {
+      dispatch({ type: 'error', message: (e as Error).message })
+      dispatch({ type: 'done' })
+    }
+  }
+
+  return (
+    <main className="layout" hidden={hidden}>
+      <Chat messages={state.messages} running={state.running} error={state.error} onSend={send}>
+        {state.dashboards.map((spec, i) => (
+          <Dashboard key={i} spec={spec} />
+        ))}
+        {state.approvals.map((a) => (
+          <ApprovalCard key={a.id} approval={a} onDecided={resume} />
+        ))}
+      </Chat>
+      <aside>
+        <h2>Run timeline</h2>
+        <Timeline rows={state.timeline} />
+      </aside>
+    </main>
+  )
+}
