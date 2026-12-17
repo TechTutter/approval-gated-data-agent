@@ -51,7 +51,9 @@ export function openStream(id: string, onEvent: (e: ServerEvent) => void, onEnd:
   }
   for (const type of EVENT_TYPES) {
     es.addEventListener(type, (ev) => {
-      onEvent(JSON.parse((ev as MessageEvent<string>).data))
+      // A connection failure also fires 'error', without data; onerror handles that one.
+      if (!(ev instanceof MessageEvent)) return
+      onEvent(JSON.parse(ev.data))
       if (type === 'done' || type === 'approval_required') end()
     })
   }
