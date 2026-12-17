@@ -14,6 +14,7 @@ from mcp import Client, StdioServerParameters
 from backend import audit, dashboard
 
 MAX_TOOL_CALLS = 12
+LLM_TIMEOUT = float(os.environ.get("LLM_TIMEOUT", 180))
 ROOT = Path(__file__).resolve().parent.parent
 
 SYSTEM = """You are a data analyst for a small e-commerce shop. Answer questions by querying its
@@ -73,7 +74,8 @@ async def run(
     session_id: UUID | None = None,
 ) -> AsyncIterator[Event]:
     """Run the agent until it ends its turn or pauses for approval. Appends to `messages` in place."""
-    llm = llm or AsyncAnthropic()
+    # Read timeout is per streamed chunk: a hung model fails fast, a slow but live one does not.
+    llm = llm or AsyncAnthropic(timeout=LLM_TIMEOUT, max_retries=1)
     tools = [*await tool_specs(mcp), dashboard.TOOL]
     calls, usage = 0, {"input_tokens": 0, "output_tokens": 0}
     while True:

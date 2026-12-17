@@ -42,3 +42,20 @@ async def test_model_failure_becomes_error_event(api):
     events = parse_sse((await api.get(f"/sessions/{sid}/stream")).text)
     assert [e for e, _ in events] == ["error", "done"]
     assert (await api.get(f"/sessions/{sid}")).json()["status"] == "idle"
+
+
+async def test_stale_running_session_can_be_claimed_again(api):
+    import psycopg
+
+    from db.seed import DATABASE_URL
+
+    app.state.llm = FakeLLM([text_turn("recovered")])
+    sid = (await api.post("/sessions")).json()["id"]
+    await api.post(f"/sessions/{sid}/messages", json={"content": "hi"})
+    with psycopg.connect(DATABASE_URL) as conn:  # a run whose process died 31 minutes ago
+        conn.execute(
+            "UPDATE sessions SET status = 'running', updated_at = now() - interval '31 minutes' WHERE id = %s",
+            (sid,),
+        )
+    events = parse_sse((await api.get(f"/sessions/{sid}/stream")).text)
+    assert [e for e, _ in events] == ["token", "done"]

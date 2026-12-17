@@ -10,6 +10,9 @@ from psycopg.types.json import Jsonb
 from backend import audit
 from backend.db import connect
 
+# shortcut: longer than any healthy run on a slow local model; lower it with a heartbeat if needed.
+STALE_RUN = "30 minutes"
+
 
 async def create_session() -> UUID:
     async with await connect() as conn:
@@ -42,12 +45,17 @@ async def add_user_message(session_id: UUID, content: str) -> bool:
 
 
 async def claim(session_id: UUID) -> list[dict] | None:
-    """Atomically move a queued session to running, so two streams never run the same turn."""
+    """Atomically move a queued session to running, so two streams never run the same turn.
+
+    A run that died with its process (crash, restart, hung model) stays 'running'; after
+    STALE_RUN without updates it can be claimed again from the last persisted history.
+    """
     async with await connect() as conn:
         cur = await conn.execute(
-            "UPDATE sessions SET status = 'running', updated_at = now() "
-            "WHERE id = %s AND status = 'queued' RETURNING messages",
-            (session_id,),
+            "UPDATE sessions SET status = 'running', updated_at = now() WHERE id = %s "
+            "AND (status = 'queued' OR (status = 'running' AND updated_at < now() - %s::interval)) "
+            "RETURNING messages",
+            (session_id, STALE_RUN),
         )
         row = await cur.fetchone()
     return row["messages"] if row else None
