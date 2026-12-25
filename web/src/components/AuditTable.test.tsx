@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
-import { AuditTable } from './AuditPage'
-import type { AuditRow } from './types'
+import { AuditTable } from './AuditTable'
+import type { AuditRow } from '@/lib/types'
 
 const row: AuditRow = {
   id: 1,

@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApprovalCard } from './ApprovalCard'
-import { decide } from './api'
-import type { Approval } from './types'
+import { decide } from '@/lib/api'
+import type { Approval } from '@/lib/types'
 
-vi.mock('./api', () => ({ decide: vi.fn() }))
+vi.mock('@/lib/api', () => ({ decide: vi.fn() }))
 
 const approval: Approval = {
   id: 'a1',

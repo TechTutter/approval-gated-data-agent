@@ -1,4 +1,4 @@
-import type { KpiWidget } from '../types'
+import type { KpiWidget } from '@/lib/types'
 
 export function KpiTile({ w }: { w: KpiWidget }) {
   return (

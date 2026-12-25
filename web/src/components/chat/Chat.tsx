@@ -2,9 +2,11 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { cn } from '@/lib/utils'
-import { duration } from './format'
-import { chunkRate, type Msg } from './reducer'
+import { cn } from '@/utils/cn'
+import { useStickToBottom } from '@/hooks/useStickToBottom'
+import { useTurnClock } from '@/hooks/useTurnClock'
+import type { Msg } from '@/lib/reducer'
+import { duration } from '@/utils/format'
 
 type Props = {
   messages: Msg[]
@@ -65,21 +67,7 @@ function Status({
   since: number | null
   chunkTimes: number[]
 }) {
-  const [now, setNow] = useState(() => Date.now())
-  const [rate, setRate] = useState<number | null>(null)
-  const times = useRef(chunkTimes)
-  useEffect(() => {
-    times.current = chunkTimes
-  })
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    // refreshed every 5s, not on every chunk; "—" until the first window completes
-    const r = setInterval(() => setRate(chunkRate(times.current, Date.now())), 5000)
-    return () => {
-      clearInterval(t)
-      clearInterval(r)
-    }
-  }, [])
+  const { now, rate } = useTurnClock(chunkTimes)
   return (
     <div className="flex items-center gap-2 text-sm" role="status">
       <span className="pulse-dot size-2 animate-[pulse-dot_1.2s_ease-in-out_infinite] rounded-full bg-primary" />
@@ -107,28 +95,19 @@ export function Chat({
   slot = () => null,
 }: Props) {
   const [text, setText] = useState('')
-  const bubbles = useRef<HTMLDivElement>(null)
-  const stick = useRef(true)
-  // Follow new content unless the user scrolled up.
-  useEffect(() => {
-    const el = bubbles.current
-    if (el && stick.current) el.scrollTop = el.scrollHeight
-  })
+  const bubbles = useStickToBottom<HTMLDivElement>()
   const submit = () => {
     if (!text.trim() || running) return
     onSend(text.trim())
     setText('')
-    stick.current = true
+    bubbles.stick()
   }
   return (
     <section className="flex min-h-0 flex-col gap-2">
       <div
         className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto"
-        ref={bubbles}
-        onScroll={(e) => {
-          const el = e.currentTarget
-          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
-        }}
+        ref={bubbles.ref}
+        onScroll={bubbles.onScroll}
       >
         {!messages.length && !running && (
           <div className="my-auto flex flex-col items-start gap-2 rounded-lg border border-dashed p-4">

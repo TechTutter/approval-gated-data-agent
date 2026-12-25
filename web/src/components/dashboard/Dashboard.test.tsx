@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import type { DashboardSpec } from '../types'
+import type { DashboardSpec } from '@/lib/types'
 import { Dashboard } from './Dashboard'
 import { DataTable } from './DataTable'
 

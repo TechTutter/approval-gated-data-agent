@@ -1,4 +1,4 @@
-import type { AuditRow, ServerEvent, Session } from './types'
+import type { AuditRow, ServerEvent, Session } from '@/lib/types'
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)

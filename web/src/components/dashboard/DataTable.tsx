@@ -6,7 +6,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import type { TableWidget } from '../types'
+import type { TableWidget } from '@/lib/types'
 
 export function DataTable({ w }: { w: TableWidget }) {
   return (

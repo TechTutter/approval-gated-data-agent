@@ -1,36 +1,17 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { buttonVariants } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
-import { createSession } from './api'
-import { AuditPage } from './AuditPage'
-import { parseHash } from './route'
-import { Session } from './Session'
+import { useHashRoute } from '@/hooks/useHashRoute'
+import { AuditPage } from '@/pages/AuditPage'
+import { ChatPage } from '@/pages/ChatPage'
+import { cn } from '@/utils/cn'
 
-const subscribe = (cb: () => void) => {
-  addEventListener('hashchange', cb)
-  return () => removeEventListener('hashchange', cb)
-}
+const tab = (active: boolean) =>
+  cn(buttonVariants({ variant: 'ghost', size: 'sm' }), active && 'bg-accent text-accent-foreground')
 
 export default function App() {
-  const { view, id } = parseHash(useSyncExternalStore(subscribe, () => location.hash))
-  const [error, setError] = useState<string | null>(null)
-  const creating = useRef(false)
-
-  useEffect(() => {
-    if (id || creating.current) return
-    creating.current = true
-    createSession()
-      .then((s) => (location.hash = s.id))
-      .catch((e: Error) => setError(e.message))
-  }, [id])
+  const { view, id, error } = useHashRoute()
 
   if (!id)
     return <p className="p-4 text-sm text-muted-foreground">{error ?? 'Starting session...'}</p>
-  const tab = (active: boolean) =>
-    cn(
-      buttonVariants({ variant: 'ghost', size: 'sm' }),
-      active && 'bg-accent text-accent-foreground',
-    )
   return (
     <div className="flex h-screen flex-col">
       <header className="flex h-12 shrink-0 items-center gap-4 border-b px-4">
@@ -44,7 +25,8 @@ export default function App() {
           </a>
         </nav>
       </header>
-      <Session key={id} id={id} hidden={view === 'audit'} />
+      {/* ChatPage stays mounted while on Audit so the live stream is not dropped */}
+      <ChatPage key={id} id={id} hidden={view === 'audit'} />
       {view === 'audit' && <AuditPage id={id} />}
     </div>
   )

@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { StatusBadge } from '@/components/StatusBadge'
 import {
   Table,
@@ -8,9 +7,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { getAudit } from './api'
-import { pretty } from './format'
-import type { AuditRow } from './types'
+import type { AuditRow } from '@/lib/types'
+import { pretty } from '@/utils/format'
 
 const COLUMNS = [
   'ts',
@@ -60,25 +58,5 @@ export function AuditTable({ rows }: { rows: AuditRow[] }) {
         </TableBody>
       </Table>
     </div>
-  )
-}
-
-export function AuditPage({ id }: { id: string }) {
-  const [rows, setRows] = useState<AuditRow[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    getAudit(id)
-      .then(setRows)
-      .catch((e: Error) => setError(e.message))
-  }, [id])
-
-  return (
-    <section className="min-h-0 flex-1 overflow-auto p-4">
-      <h2 className="mb-3 text-base font-semibold">Audit log</h2>
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      {rows && <AuditTable rows={rows} />}
-      {!rows && !error && <p className="text-sm text-muted-foreground">Loading...</p>}
-    </section>
   )
 }

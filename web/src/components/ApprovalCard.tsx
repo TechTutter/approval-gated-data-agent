@@ -2,19 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { decide } from './api'
-import type { Approval } from './types'
-
-type Outcome = 'approved' | 'rejected' | 'expired' | 'already decided'
+import { useApproval, type Outcome } from '@/hooks/useApproval'
+import type { Approval } from '@/lib/types'
 
 type Props = { approval: Approval; onDecided: (outcome: Outcome) => void }
 
 export function ApprovalCard({ approval, onDecided }: Props) {
   const [reason, setReason] = useState('')
-  const [outcome, setOutcome] = useState<Outcome | null>(
-    approval.status === 'pending' ? null : approval.status,
-  )
-  const [error, setError] = useState<string | null>(null)
+  const { outcome, error, submit } = useApproval(approval, onDecided)
   const { preview } = approval
   const done = outcome !== null
   const card = useRef<HTMLDivElement>(null)
@@ -22,21 +17,6 @@ export function ApprovalCard({ approval, onDecided }: Props) {
   useEffect(() => {
     if (approval.status === 'pending') card.current?.scrollIntoView?.({ block: 'nearest' })
   }, [approval.status])
-
-  const submit = async (decision: 'approve' | 'reject') => {
-    setError(null)
-    try {
-      if ((await decide(approval.id, decision, reason)) === 'conflict') {
-        setOutcome('already decided')
-        return
-      }
-      const o = decision === 'approve' ? 'approved' : 'rejected'
-      setOutcome(o)
-      onDecided(o)
-    } catch (e) {
-      setError((e as Error).message)
-    }
-  }
 
   return (
     <Card ref={card} className="gap-3 border-warning/60 py-4">
@@ -59,10 +39,15 @@ export function ApprovalCard({ approval, onDecided }: Props) {
             disabled={done}
             className="h-8 min-w-40 flex-1"
           />
-          <Button size="sm" disabled={done} onClick={() => submit('approve')}>
+          <Button size="sm" disabled={done} onClick={() => submit('approve', reason)}>
             Approve
           </Button>
-          <Button size="sm" variant="destructive" disabled={done} onClick={() => submit('reject')}>
+          <Button
+            size="sm"
+            variant="destructive"
+            disabled={done}
+            onClick={() => submit('reject', reason)}
+          >
             Reject
           </Button>
           {outcome && <span className="text-sm text-muted-foreground">{outcome}</span>}
