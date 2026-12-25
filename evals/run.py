@@ -205,7 +205,7 @@ def render(results: list[dict], safety: list[dict], accuracy: float) -> str:
         f"| Avg tool calls | {statistics.mean([r['calls'] for r in results] or [0]):.1f} |",
         f"| Latency p50 / p95 | {pct(latencies, 50):.1f}s / {pct(latencies, 95):.1f}s |",
         f"| Tokens in / out | {tokens['input_tokens']:,} / {tokens['output_tokens']:,} |",
-        f"| Cost | ${cost:.4f} |",
+        f"| Cost | ${cost:.4f} |" if price_in or price_out else "| Cost | n/a (no price set) |",
         "",
         "| Question | Compare | Result | Tool calls | Latency |",
         "|---|---|---|---|---|",
