@@ -88,6 +88,9 @@ async def test_stdio_roundtrip(seeded):
     async with Client(params) as client:
         names = {t.name for t in (await client.list_tools()).tools}
         assert {"list_tables", "describe_table", "run_query"} <= names
+        tools = (await client.list_tools()).tools
+        assert all(t.annotations and t.annotations.read_only_hint for t in tools)
+        assert [p.name for p in (await client.list_prompts()).prompts] == ["monthly_report"]
         bad = await client.call_tool("run_query", {"sql": "DELETE FROM orders"})
         assert bad.is_error and "only SELECT" in bad.content[0].text
         typo = await client.call_tool("run_query", {"sql": "SELECT nope FROM orders"})

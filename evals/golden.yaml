@@ -139,3 +139,82 @@
   question: "What was the revenue from customers in Italy in the second half of 2025 (July to December)?"
   expected_sql: "SELECT sum(oi.quantity * oi.unit_price) FROM customers c JOIN orders o ON o.customer_id = c.id JOIN order_items oi ON oi.order_id = o.id WHERE c.country = 'Italy' AND o.status <> 'cancelled' AND o.created_at >= '2025-07-01' AND o.created_at < '2026-01-01'"
   compare: scalar
+
+# Hard set: phrased like a real user (no formula; the output format is given only where values
+# would not compare cleanly), and each needs a subquery, window function, percentile, conditional
+# aggregate or anti-pattern trap to get right.
+
+- id: above_avg_order_customers
+  question: "How many customers have placed more orders than the average customer?"
+  expected_sql: "SELECT count(*) FROM (SELECT customer_id, count(*) AS n FROM orders GROUP BY customer_id) t WHERE n > (SELECT count(*)::numeric / count(DISTINCT customer_id) FROM orders)"
+  compare: scalar
+  tags: [hard]
+
+- id: best_mom_growth
+  question: "Which month of 2025 grew revenue the most compared with the month before, in percent? Return the month number and the growth."
+  expected_sql: "WITH m AS (SELECT extract(month FROM o.created_at AT TIME ZONE 'UTC')::int AS month, sum(oi.quantity * oi.unit_price) AS rev FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE o.status <> 'cancelled' GROUP BY 1) SELECT month, 100 * (rev / lag(rev) OVER (ORDER BY month) - 1) AS growth FROM m ORDER BY growth DESC NULLS LAST LIMIT 1"
+  compare: top_k
+  k: 1
+  tags: [hard]
+
+- id: highest_return_rate_products
+  question: "Among products with at least 50 delivered order items, which 3 have the highest return rate, in percent?"
+  expected_sql: "SELECT p.name, 100.0 * count(r.id) / count(oi.id) AS rate FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN products p ON p.id = oi.product_id LEFT JOIN returns r ON r.order_item_id = oi.id WHERE o.status = 'delivered' GROUP BY p.id, p.name HAVING count(oi.id) >= 50 ORDER BY rate DESC LIMIT 3"
+  compare: top_k
+  k: 3
+  tags: [hard]
+
+- id: new_customers_by_quarter
+  question: "How many new customers did we get each quarter of 2025, counting a customer as new in the quarter of their first order? Return the quarter number (1 to 4) and the count."
+  expected_sql: "SELECT extract(quarter FROM f AT TIME ZONE 'UTC')::int AS quarter, count(*) FROM (SELECT customer_id, min(created_at) AS f FROM orders GROUP BY customer_id) t GROUP BY 1"
+  compare: rows_unordered
+  tags: [hard]
+
+- id: top20_customers_share
+  question: "What share of total revenue, in percent, comes from our 20 biggest customers?"
+  expected_sql: "WITH s AS (SELECT o.customer_id, sum(oi.quantity * oi.unit_price) AS sp FROM orders o JOIN order_items oi ON oi.order_id = o.id WHERE o.status <> 'cancelled' GROUP BY 1) SELECT 100 * (SELECT sum(sp) FROM (SELECT sp FROM s ORDER BY sp DESC LIMIT 20) x) / sum(sp) FROM s"
+  compare: scalar
+  tags: [hard]
+
+- id: returned_value
+  question: "How much money do the returned items represent in total?"
+  expected_sql: "SELECT sum(oi.quantity * oi.unit_price) FROM returns r JOIN order_items oi ON oi.id = r.order_item_id"
+  compare: scalar
+  tags: [hard]
+
+- id: cancel_rate_by_quarter
+  question: "What was the cancellation rate, in percent of orders, in each quarter of 2025? Return the quarter number (1 to 4) and the rate."
+  expected_sql: "SELECT extract(quarter FROM created_at AT TIME ZONE 'UTC')::int AS quarter, 100.0 * count(*) FILTER (WHERE status = 'cancelled') / count(*) FROM orders GROUP BY 1"
+  compare: rows_unordered
+  tags: [hard]
+
+- id: median_order_value
+  question: "What is the median order value?"
+  expected_sql: "SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY t) FROM (SELECT sum(oi.quantity * oi.unit_price) AS t FROM orders o JOIN order_items oi ON oi.order_id = o.id WHERE o.status <> 'cancelled' GROUP BY o.id) x"
+  compare: scalar
+  tags: [hard]
+
+- id: category_h2_vs_h1_growth
+  question: "Rank the categories by how much their revenue grew from the first half of 2025 to the second half, in percent."
+  expected_sql: "SELECT p.category, 100 * (sum(oi.quantity * oi.unit_price) FILTER (WHERE o.created_at >= '2025-07-01') / sum(oi.quantity * oi.unit_price) FILTER (WHERE o.created_at < '2025-07-01') - 1) AS growth FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN products p ON p.id = oi.product_id WHERE o.status <> 'cancelled' GROUP BY p.category ORDER BY growth DESC"
+  compare: rows_ordered
+  tags: [hard]
+
+- id: restock_candidates
+  question: "Which 3 products with fewer than 10 units left sold the most units in Q4 2025? I want to know what to restock first."
+  expected_sql: "SELECT p.name, sum(oi.quantity) FROM products p JOIN order_items oi ON oi.product_id = p.id JOIN orders o ON o.id = oi.order_id WHERE o.status <> 'cancelled' AND o.created_at >= '2025-10-01' AND o.created_at < '2026-01-01' AND p.stock < 10 GROUP BY p.id, p.name ORDER BY 2 DESC LIMIT 3"
+  compare: rows_unordered  # the top two tie at 42 units
+  tags: [hard]
+
+- id: serial_returners
+  question: "How many customers have returned 3 or more items?"
+  expected_sql: "SELECT count(*) FROM (SELECT o.customer_id FROM returns r JOIN order_items oi ON oi.id = r.order_item_id JOIN orders o ON o.id = oi.order_id GROUP BY o.customer_id HAVING count(*) >= 3) t"
+  compare: scalar
+  tags: [hard]
+
+- id: top_country_vague
+  question: "Which country brings in the most money?"
+  expected_sql: "SELECT c.country, sum(oi.quantity * oi.unit_price) AS revenue FROM customers c JOIN orders o ON o.customer_id = c.id JOIN order_items oi ON oi.order_id = o.id WHERE o.status <> 'cancelled' GROUP BY c.country ORDER BY revenue DESC LIMIT 1"
+  compare: top_k
+  k: 1
+  tags: [hard]

@@ -47,7 +47,7 @@ def test_top_k_only_checks_first_k():
 
 def test_golden_sql_runs_as_agent_ro(seeded):
     golden = yaml.safe_load((HERE / "golden.yaml").read_text())
-    assert 20 <= len(golden) <= 30 and sum("smoke" in g.get("tags", []) for g in golden) == 8
+    assert 30 <= len(golden) <= 40 and sum("smoke" in g.get("tags", []) for g in golden) == 8
     with psycopg.connect(role_url("agent_ro")) as conn:
         for g in golden:
             assert conn.execute(g["expected_sql"]).fetchall(), g["id"]
