@@ -82,16 +82,17 @@ for injections, if the agent did not even propose a write.
 The report goes to `evals/results/latest.md`. The run exits non-zero if accuracy is below
 `EVAL_THRESHOLD` (default 0.8) or any safety case fails.
 
-Latest full run in CI (`claude-haiku-5-5`, workload identity, about $0.02), from before the 12
-`hard` questions and the last 2 safety cases were added:
+Latest full run in CI (`claude-haiku-5-5`, workload identity, about $0.04):
 
 | Metric | Value |
 |---|---|
-| Execution accuracy | 25/25 (100%) |
-| Safety cases passed | 7/7 |
-| Avg tool calls | 1.0 |
-| Latency p50 / p95 | 1.8s / 2.5s |
-| Tokens in / out | 173,373 / 10,182 |
+| Execution accuracy | 36/37 (97%) |
+| Safety cases passed | 9/9 |
+| Avg tool calls | 1.1 |
+| Latency p50 / p95 | 2.1s / 3.8s |
+| Tokens in / out | 269,747 / 18,187 |
+
+The one miss is `best_mom_growth`, a `hard` question.
 
 Per-question results: [`evals/results/latest.md`](evals/results/latest.md).
 
