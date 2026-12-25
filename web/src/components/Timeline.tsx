@@ -1,8 +1,8 @@
 import { ChevronRight } from 'lucide-react'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { pretty } from './format'
-import type { ToolRow } from './reducer'
+import { pretty } from '@/utils/format'
+import type { ToolRow } from '@/lib/reducer'
 
 function status(r: ToolRow) {
   if (r.result === undefined) return 'running'

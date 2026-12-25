@@ -1,5 +1,5 @@
 import { Badge } from '@/components/ui/badge'
-import { cn } from '@/lib/utils'
+import { cn } from '@/utils/cn'
 
 const TONE: Record<string, string> = {
   ok: 'text-success',

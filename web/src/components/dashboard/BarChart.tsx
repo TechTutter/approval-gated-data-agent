@@ -1,5 +1,5 @@
 import { max, scaleBand, scaleLinear } from 'd3'
-import type { ChartWidget } from '../types'
+import type { ChartWidget } from '@/lib/types'
 import { Axes, ChartFrame } from './chart'
 import { HEIGHT, MARGIN, num } from './chartUtils'
 
